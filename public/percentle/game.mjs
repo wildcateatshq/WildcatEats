@@ -376,10 +376,10 @@ export function endlessClock(round) {
 export const ENDLESS_COINS_PER_DAY = 150;
 
 export const MARKET_CATEGORIES = [
-  { id: "visitors", name: "Visitors", blurb: "Yours fly over the city now and then, along with the usual planes and birds. Turn each one on or off." },
-  { id: "colors", name: "Colors", blurb: "The color of the battery, the buttons, and the city's lights. Hard mode stays purple." },
-  { id: "lightning", name: "Lightning", blurb: "The color of the bolt that strikes the city when you supercharge." },
-  { id: "extras", name: "Extras", blurb: "Big effects for the city. Turn each one on or off." }
+  { id: "visitors", name: "Visitors", blurb: "Things that fly over the city." },
+  { id: "colors", name: "Colors", blurb: "The color of the battery and the city's lights." },
+  { id: "lightning", name: "Lightning", blurb: "The color of the bolt when you supercharge." },
+  { id: "extras", name: "Extras", blurb: "Big effects for the city." }
 ];
 // Categories where every item owned can be on at once (each turned on or off), rather than one in use.
 export const TOGGLE_CATEGORIES = ["visitors", "extras"];

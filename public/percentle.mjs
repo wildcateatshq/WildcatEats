@@ -803,7 +803,7 @@ function showMarket(category = MARKET_CATEGORIES[0].id) {
         <span class="market-name">${escapeHtml(item.name)}</span>${button}</article>`;
   }).join("");
   openDialog("Market", `<p class="market-balance"><span class="coin" aria-hidden="true"></span>${balance} coins</p>
-    <p class="account-note">Earn coins by playing: a daily puzzle pays the charge you finish with (60% pays 60), and an endless run pays more the farther you get: 10 rounds pay 40, 20 pay 100, 30 pay 180. Endless pays up to 150 a day, or your best run that day if it pays more.</p>
+    <p class="account-note">Earn coins by playing daily or endless mode.</p>
     <div class="market-tabs" role="tablist">${MARKET_CATEGORIES.map(group => `<button type="button" role="tab" data-tab="${group.id}" aria-selected="${group.id === category}">${group.name}</button>`).join("")}</div>
     <p class="market-blurb">${escapeHtml(about.blurb)}</p>
     <div class="market-grid">${cards}</div>`);
