@@ -790,12 +790,12 @@ body.hard .city .billboard.on .bulb{fill:#e9d6ff}
 .city.out .holiday-lights{display:none}
 @keyframes twinkle{50%{opacity:.35}}
 
-/* The question clock is the Lock in button: its glow drains from right to left over 30 seconds
-   (--left, 1 to 0), leaving a dimmer button behind, with the seconds left in the label. Red for
-   the last five. */
+/* The question clock is the Lock in button: the seconds left sit in the label (a fixed width, so
+   the button doesn't change size), and over the last ten its glow drains from right to left
+   (--left, 1 to 0), leaving a dimmer button behind. Red for the last five. */
 .q-action>.lock-button.timed{position:relative;isolation:isolate;overflow:hidden;background:color-mix(in srgb,var(--charge) 42%,var(--card))}
 .lock-button.timed::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#fffef8 0%,var(--charge) 55%,color-mix(in srgb,var(--charge) 75%,var(--halo)) 100%);transform:scaleX(var(--left,1));transform-origin:left;transition:transform .2s linear}
-.lock-time{min-width:3ch;margin-left:4px;padding-left:10px;border-left:1px solid color-mix(in srgb,var(--charge-ink) 30%,transparent);font-variant-numeric:tabular-nums;text-transform:none;text-align:right;opacity:.85}
+.lock-time{display:inline-block;box-sizing:content-box;width:3.6ch;white-space:nowrap;margin-left:4px;padding-left:10px;border-left:1px solid color-mix(in srgb,var(--charge-ink) 30%,transparent);font-variant-numeric:tabular-nums;text-transform:none;text-align:right;opacity:.85}
 .lock-button.timed.low{box-shadow:0 0 0 1px var(--negative),0 0 22px color-mix(in srgb,var(--negative) 60%,transparent)}
 .lock-button.timed.low::before{background:linear-gradient(180deg,#ffd9d4 0%,#ff7a6b 55%,var(--negative) 100%)}
 .lock-button.timed.low .lock-time{opacity:1;animation:timer-pulse 1s ease-in-out infinite}

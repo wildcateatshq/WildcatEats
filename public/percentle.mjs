@@ -1414,11 +1414,12 @@ function lockGuess(index, position) {
 }
 
 // Each question of the daily game and of endless runs has 30 seconds, so there's no time to look
-// the answer up. The Lock in button is the clock: its glow drains from right to left, with the
-// seconds left in its label, turning red for the last five. The clock starts when the question is first on screen and is saved with the
+// the answer up. The Lock in button is the clock: the seconds left sit in its label, and for the
+// last ten its glow drains from right to left, turning red for the last five. The clock starts when the question is first on screen and is saved with the
 // game, so reloading or coming back later doesn't reset it. When it runs out, whatever guess is
 // showing is locked in. Practice replays of old puzzles aren't timed.
 const QUESTION_SECONDS = 30;
+const TIMER_DRAIN_SECONDS = 10; // the button only drains over the last 10 seconds
 const TIMER_WARNING_SECONDS = 5;
 let questionTimer = null;
 
@@ -1450,7 +1451,7 @@ function runQuestionTimer(index) {
   const text = button.querySelector(".lock-time");
   const tick = () => {
     const left = Math.max(0, QUESTION_SECONDS - (Date.now() - progress.clock.at) / 1000);
-    button.style.setProperty("--left", (left / QUESTION_SECONDS).toFixed(4));
+    button.style.setProperty("--left", Math.min(1, left / TIMER_DRAIN_SECONDS).toFixed(4));
     text.textContent = `${Math.ceil(left)}s`;
     button.classList.toggle("low", left <= TIMER_WARNING_SECONDS);
     if (left > 0) return;
