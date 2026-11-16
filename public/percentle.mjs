@@ -1460,7 +1460,11 @@ function runQuestionTimer(index) {
     button.style.setProperty("--heat", heat.toFixed(3));
     const stops = ["var(--charge)", "var(--charge-yellow)", "var(--charge-orange)", "var(--negative)"];
     const at = Math.min(2.999, heat * 3);
-    button.style.setProperty("--heat-color", `color-mix(in oklab, ${stops[Math.floor(at)]}, ${stops[Math.floor(at) + 1]} ${Math.round((at % 1) * 100)}%)`);
+    const color = `color-mix(in oklab, ${stops[Math.floor(at)]}, ${stops[Math.floor(at) + 1]} ${Math.round((at % 1) * 100)}%)`;
+    button.style.setProperty("--heat-color", color);
+    // The glow and the button's bright top start at their usual colors and blend toward the heat.
+    button.style.setProperty("--glow-color", `color-mix(in oklab, var(--halo), ${color} ${Math.round(heat * 100)}%)`);
+    button.style.setProperty("--heat-top", `color-mix(in oklab, #fffef8, ${color} ${Math.round(heat * 60)}%)`);
     if (left > 0) return;
     stopQuestionTimer();
     // Out of time: once this screen has finished drawing, lock in whatever guess is showing.
