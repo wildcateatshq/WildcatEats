@@ -1159,8 +1159,7 @@ function render() {
   stage.innerHTML = `
     <div class="question-body">
       <div class="question-head"><h2 class="question-text">${escapeHtml(question.text)}</h2>
-        <div class="hint-row"><p class="question-hint">${escapeHtml(scaleHint(question))}</p></div>
-        ${!timed() ? "" : view.phase === "guess" ? timerMarkup() : '<div class="question-timer spent" aria-hidden="true"><span class="timer-track"></span><span class="timer-text">0</span></div>'}</div>
+        <div class="hint-row"><p class="question-hint">${escapeHtml(scaleHint(question))}</p></div></div>
       ${view.phase === "reveal" ? reveal(question, progress.guesses[index], index) : guessForm(guess, question)}
     </div>`;
   if (view.phase === "guess") maybeFlyPlane();
@@ -1169,6 +1168,7 @@ function render() {
     : actionButton("lock-button", "lockButton", ["Lock in my guess", "Lock in"]));
   if (view.phase === "guess") {
     bindGuessControls(guess, index);
+    if (timed()) timeLockButton();
     runQuestionTimer(index);
     billboardClearOf = null;
     keepBillboardClear();
@@ -1414,7 +1414,8 @@ function lockGuess(index, position) {
 }
 
 // Each question of the daily game and of endless runs has 30 seconds, so there's no time to look
-// the answer up. The clock starts when the question is first on screen and is saved with the
+// the answer up. The Lock in button is the clock: its glow drains from right to left, with the
+// seconds left in its label, turning red for the last five. The clock starts when the question is first on screen and is saved with the
 // game, so reloading or coming back later doesn't reset it. When it runs out, whatever guess is
 // showing is locked in. Practice replays of old puzzles aren't timed.
 const QUESTION_SECONDS = 30;
@@ -1423,8 +1424,11 @@ let questionTimer = null;
 
 const timed = () => !practiceMode;
 
-function timerMarkup() {
-  return `<div class="question-timer" id="questionTimer" role="timer" aria-label="Time left"><span class="timer-track"><span class="timer-fill" id="timerFill"></span></span><span class="timer-text" id="timerText">${QUESTION_SECONDS}</span></div>`;
+function timeLockButton() {
+  const button = document.querySelector("#lockButton");
+  button.classList.add("timed");
+  button.style.setProperty("--left", 1);
+  button.querySelector(".label-short").insertAdjacentHTML("afterend", `<span class="lock-time" role="timer" aria-label="Seconds left">${QUESTION_SECONDS}s</span>`);
 }
 
 function stopQuestionTimer() {
@@ -1436,26 +1440,24 @@ function stopQuestionTimer() {
 // question isn't seen yet, so the clock waits for leaveStartScreen to call this again.
 function runQuestionTimer(index) {
   stopQuestionTimer();
-  if (!timed() || !document.querySelector("#questionTimer") || document.body.classList.contains("starting")) return;
+  const button = document.querySelector("#lockButton.timed");
+  if (!timed() || !button || document.body.classList.contains("starting")) return;
   const progress = progressFor();
   if (progress.clock?.index !== index) {
     progress.clock = { index, at: Date.now() };
     save();
   }
-  const fill = document.querySelector("#timerFill");
-  const text = document.querySelector("#timerText");
-  const box = document.querySelector("#questionTimer");
+  const text = button.querySelector(".lock-time");
   const tick = () => {
     const left = Math.max(0, QUESTION_SECONDS - (Date.now() - progress.clock.at) / 1000);
-    fill.style.transform = `scaleX(${(left / QUESTION_SECONDS).toFixed(4)})`;
-    text.textContent = String(Math.ceil(left));
-    box.classList.toggle("low", left <= TIMER_WARNING_SECONDS);
+    button.style.setProperty("--left", (left / QUESTION_SECONDS).toFixed(4));
+    text.textContent = `${Math.ceil(left)}s`;
+    button.classList.toggle("low", left <= TIMER_WARNING_SECONDS);
     if (left > 0) return;
     stopQuestionTimer();
     // Out of time: once this screen has finished drawing, lock in whatever guess is showing.
     setTimeout(() => {
-      if (progressFor() !== progress || progress.guesses.length !== index || !document.querySelector("#questionTimer")) return;
-      showToast("Time's up! Your guess was locked in.");
+      if (progressFor() !== progress || progress.guesses.length !== index || !document.querySelector("#lockButton.timed")) return;
       lockGuess(index, progress.draft ?? 50);
     }, 0);
   };
@@ -2213,7 +2215,7 @@ function leaveStartScreen() {
   document.body.classList.remove("starting");
   if (document.querySelector("#guessInput")) keepBillboardClear();
   // The question drawn behind the start screen is seen now, so its clock starts.
-  if (document.querySelector("#questionTimer") && !questionTimer) runQuestionTimer(progressFor().guesses.length);
+  if (document.querySelector("#lockButton.timed") && !questionTimer) runQuestionTimer(progressFor().guesses.length);
   // The first question was drawn behind the start screen, so its chance of a plane comes now.
   if (progressFor().guesses.length === viewForProgress(progressFor(), currentQuestions.length).index && !isTodayFinished()) maybeFlyPlane();
 }

@@ -72,17 +72,6 @@ main{padding:47px 0 34px}
 .question-text{font:600 clamp(22px,4.8vw,29px)/1.25 var(--display);letter-spacing:0;margin:0 0 6px;max-width:550px}
 .question-hint{color:var(--muted);font:500 11px var(--mono);letter-spacing:1px;margin:0;line-height:1.55}
 .hint-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;gap:8px}
-/* The question clock: a thin bar that drains over 30 seconds, with the seconds left beside it,
-   turning red and pulsing for the last five. */
-.question-timer{display:flex;align-items:center;gap:10px;margin-top:10px}
-.timer-track{flex:1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
-.timer-fill{display:block;height:100%;background:var(--charge);box-shadow:0 0 8px var(--charge-glow);transform-origin:left;transition:transform .2s linear}
-.timer-text{min-width:2ch;color:var(--charge);font:600 12px var(--mono);text-align:right;text-shadow:0 0 4px rgba(4,8,14,.95)}
-.question-timer.low .timer-fill{background:var(--negative);box-shadow:0 0 10px var(--negative)}
-.question-timer.low .timer-text{color:var(--negative);animation:timer-pulse 1s ease-in-out infinite}
-@keyframes timer-pulse{50%{opacity:.45}}
-.question-timer.spent{visibility:hidden}
-@media(prefers-reduced-motion:reduce){.timer-fill{transition:none}.question-timer.low .timer-text{animation:none}}
 /* The number row and the bar under it sit in the same place whether you're answering or seeing the
    answer, so nothing jumps when you lock in or move on. */
 .guess-display{display:flex;justify-content:center;align-items:baseline;gap:5px;margin:24px 0 3px;height:58px;box-sizing:border-box}
@@ -800,3 +789,15 @@ body.hard .city .billboard.on .bulb{fill:#e9d6ff}
 .city.december .hl-1{animation-delay:-.4s}.city.december .hl-2{animation-delay:-.8s}.city.december .hl-3{animation-delay:-1.2s}
 .city.out .holiday-lights{display:none}
 @keyframes twinkle{50%{opacity:.35}}
+
+/* The question clock is the Lock in button: its glow drains from right to left over 30 seconds
+   (--left, 1 to 0), leaving a dimmer button behind, with the seconds left in the label. Red for
+   the last five. */
+.q-action>.lock-button.timed{position:relative;isolation:isolate;overflow:hidden;background:color-mix(in srgb,var(--charge) 42%,var(--card))}
+.lock-button.timed::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#fffef8 0%,var(--charge) 55%,color-mix(in srgb,var(--charge) 75%,var(--halo)) 100%);transform:scaleX(var(--left,1));transform-origin:left;transition:transform .2s linear}
+.lock-time{min-width:3ch;margin-left:4px;padding-left:10px;border-left:1px solid color-mix(in srgb,var(--charge-ink) 30%,transparent);font-variant-numeric:tabular-nums;text-transform:none;text-align:right;opacity:.85}
+.lock-button.timed.low{box-shadow:0 0 0 1px var(--negative),0 0 22px color-mix(in srgb,var(--negative) 60%,transparent)}
+.lock-button.timed.low::before{background:linear-gradient(180deg,#ffd9d4 0%,#ff7a6b 55%,var(--negative) 100%)}
+.lock-button.timed.low .lock-time{opacity:1;animation:timer-pulse 1s ease-in-out infinite}
+@keyframes timer-pulse{50%{opacity:.4}}
+@media(prefers-reduced-motion:reduce){.lock-button.timed::before{transition:none}.lock-button.timed.low .lock-time{animation:none}}
