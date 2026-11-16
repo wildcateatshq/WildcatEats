@@ -1108,6 +1108,7 @@ function setCounterLabel(text) {
 }
 
 function render() {
+  stopQuestionTimer();
   // A height kept from the previous question (see bindNext) only holds until the next screen change.
   document.querySelector("#gameCard").style.minHeight = "";
   const progress = progressFor();
@@ -1158,7 +1159,8 @@ function render() {
   stage.innerHTML = `
     <div class="question-body">
       <div class="question-head"><h2 class="question-text">${escapeHtml(question.text)}</h2>
-        <div class="hint-row"><p class="question-hint">${escapeHtml(scaleHint(question))}</p></div></div>
+        <div class="hint-row"><p class="question-hint">${escapeHtml(scaleHint(question))}</p></div>
+        ${!timed() ? "" : view.phase === "guess" ? timerMarkup() : '<div class="question-timer spent" aria-hidden="true"><span class="timer-track"></span><span class="timer-text">0</span></div>'}</div>
       ${view.phase === "reveal" ? reveal(question, progress.guesses[index], index) : guessForm(guess, question)}
     </div>`;
   if (view.phase === "guess") maybeFlyPlane();
@@ -1167,6 +1169,7 @@ function render() {
     : actionButton("lock-button", "lockButton", ["Lock in my guess", "Lock in"]));
   if (view.phase === "guess") {
     bindGuessControls(guess, index);
+    runQuestionTimer(index);
     billboardClearOf = null;
     keepBillboardClear();
   } else {
@@ -1386,22 +1389,78 @@ function bindGuessControls(initial, index) {
       input.addEventListener("input", () => input.setCustomValidity(""), { once: true });
       return;
     }
-    const progress = progressFor();
-    if (!progress.guesses.length) progress.hard = hardPreferred;
-    if (endlessMode) markEndlessSeen(currentQuestions[index]);
-    // Saved as a position along the bar (for a percentage, the guess itself).
-    progress.guesses[index] = Math.round(toPosition(value, scale) * 1000) / 1000;
-    progress.locked.push(true);
-    progress.draft = null;
-    recordTodayIfComplete(progress);
-    save();
-    justLocked = true;
-    render();
+    lockGuess(index, toPosition(value, scale));
   });
   input.addEventListener("keydown", event => {
     if (event.key === "Enter") document.querySelector("#lockButton").click();
   });
   input.value = groupedEntry(guessEntryText(entry), scale);
+}
+
+// `position` is along the bar (0–100; for a percentage, the guess itself), which is how it's saved.
+function lockGuess(index, position) {
+  stopQuestionTimer();
+  const progress = progressFor();
+  if (!progress.guesses.length) progress.hard = hardPreferred;
+  if (endlessMode) markEndlessSeen(currentQuestions[index]);
+  progress.guesses[index] = Math.round(Math.max(0, Math.min(100, position)) * 1000) / 1000;
+  progress.locked.push(true);
+  progress.draft = null;
+  delete progress.clock;
+  recordTodayIfComplete(progress);
+  save();
+  justLocked = true;
+  render();
+}
+
+// Each question of the daily game and of endless runs has 30 seconds, so there's no time to look
+// the answer up. The clock starts when the question is first on screen and is saved with the
+// game, so reloading or coming back later doesn't reset it. When it runs out, whatever guess is
+// showing is locked in. Practice replays of old puzzles aren't timed.
+const QUESTION_SECONDS = 30;
+const TIMER_WARNING_SECONDS = 5;
+let questionTimer = null;
+
+const timed = () => !practiceMode;
+
+function timerMarkup() {
+  return `<div class="question-timer" id="questionTimer" role="timer" aria-label="Time left"><span class="timer-track"><span class="timer-fill" id="timerFill"></span></span><span class="timer-text" id="timerText">${QUESTION_SECONDS}</span></div>`;
+}
+
+function stopQuestionTimer() {
+  clearInterval(questionTimer);
+  questionTimer = null;
+}
+
+// Starts (or picks back up) the clock for the question on screen. Behind the start screen the
+// question isn't seen yet, so the clock waits for leaveStartScreen to call this again.
+function runQuestionTimer(index) {
+  stopQuestionTimer();
+  if (!timed() || !document.querySelector("#questionTimer") || document.body.classList.contains("starting")) return;
+  const progress = progressFor();
+  if (progress.clock?.index !== index) {
+    progress.clock = { index, at: Date.now() };
+    save();
+  }
+  const fill = document.querySelector("#timerFill");
+  const text = document.querySelector("#timerText");
+  const box = document.querySelector("#questionTimer");
+  const tick = () => {
+    const left = Math.max(0, QUESTION_SECONDS - (Date.now() - progress.clock.at) / 1000);
+    fill.style.transform = `scaleX(${(left / QUESTION_SECONDS).toFixed(4)})`;
+    text.textContent = String(Math.ceil(left));
+    box.classList.toggle("low", left <= TIMER_WARNING_SECONDS);
+    if (left > 0) return;
+    stopQuestionTimer();
+    // Out of time: once this screen has finished drawing, lock in whatever guess is showing.
+    setTimeout(() => {
+      if (progressFor() !== progress || progress.guesses.length !== index || !document.querySelector("#questionTimer")) return;
+      showToast("Time's up! Your guess was locked in.");
+      lockGuess(index, progress.draft ?? 50);
+    }, 0);
+  };
+  questionTimer = setInterval(tick, 200);
+  tick();
 }
 
 // A guess's number glows like it's charged: bright and glowing when close, dimming toward a
@@ -2153,6 +2212,8 @@ function toggleHardMode() {
 function leaveStartScreen() {
   document.body.classList.remove("starting");
   if (document.querySelector("#guessInput")) keepBillboardClear();
+  // The question drawn behind the start screen is seen now, so its clock starts.
+  if (document.querySelector("#questionTimer") && !questionTimer) runQuestionTimer(progressFor().guesses.length);
   // The first question was drawn behind the start screen, so its chance of a plane comes now.
   if (progressFor().guesses.length === viewForProgress(progressFor(), currentQuestions.length).index && !isTodayFinished()) maybeFlyPlane();
 }
@@ -2198,7 +2259,7 @@ function enterFromStart(enter) {
 
 function showHowToPlay() {
   openDialog("How to play", `<ul class="rules">
-      <li>Guess the answer to each of 5 questions, from percentages to prices and ratings.</li>
+      <li>Guess the answer to each of 5 questions, from percentages to prices and ratings. You have ${QUESTION_SECONDS} seconds for each.</li>
       <li>${drainRule(rateOf())}</li>
       <li>A new puzzle arrives every day at midnight Eastern.</li>
     </ul>
