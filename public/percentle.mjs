@@ -1454,6 +1454,13 @@ function runQuestionTimer(index) {
     button.style.setProperty("--left", Math.min(1, left / TIMER_DRAIN_SECONDS).toFixed(4));
     text.textContent = `${Math.ceil(left)}s`;
     button.classList.toggle("low", left <= TIMER_WARNING_SECONDS);
+    // Over the last ten seconds the button heats up from its own color through gold and orange to red.
+    const heat = Math.max(0, 1 - left / TIMER_DRAIN_SECONDS);
+    button.classList.toggle("heating", heat > 0);
+    button.style.setProperty("--heat", heat.toFixed(3));
+    const stops = ["var(--charge)", "var(--charge-yellow)", "var(--charge-orange)", "var(--negative)"];
+    const at = Math.min(2.999, heat * 3);
+    button.style.setProperty("--heat-color", `color-mix(in oklab, ${stops[Math.floor(at)]}, ${stops[Math.floor(at) + 1]} ${Math.round((at % 1) * 100)}%)`);
     if (left > 0) return;
     stopQuestionTimer();
     // Out of time: once this screen has finished drawing, lock in whatever guess is showing.

@@ -791,13 +791,16 @@ body.hard .city .billboard.on .bulb{fill:#e9d6ff}
 @keyframes twinkle{50%{opacity:.35}}
 
 /* The question clock is the Lock in button: the seconds left sit in the label (a fixed width, so
-   the button doesn't change size), and over the last ten its glow drains from right to left
-   (--left, 1 to 0), leaving a dimmer button behind. Red for the last five. */
+   the button doesn't change size). Over the last ten seconds its glow drains from right to left
+   (--left, 1 to 0) and heats up from gold through orange to red (--heat-color, set in the game),
+   its glow growing (--heat, 0 to 1); for the last five the glow pulses. */
 .q-action>.lock-button.timed{position:relative;isolation:isolate;overflow:hidden;background:color-mix(in srgb,var(--charge) 42%,var(--card))}
 .lock-button.timed::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#fffef8 0%,var(--charge) 55%,color-mix(in srgb,var(--charge) 75%,var(--halo)) 100%);transform:scaleX(var(--left,1));transform-origin:left;transition:transform .2s linear}
 .lock-time{display:inline-block;box-sizing:content-box;width:3.6ch;white-space:nowrap;margin-left:4px;padding-left:10px;border-left:1px solid color-mix(in srgb,var(--charge-ink) 30%,transparent);font-variant-numeric:tabular-nums;text-transform:none;text-align:right;opacity:.85}
-.lock-button.timed.low{box-shadow:0 0 0 1px var(--negative),0 0 22px color-mix(in srgb,var(--negative) 60%,transparent)}
-.lock-button.timed.low::before{background:linear-gradient(180deg,#ffd9d4 0%,#ff7a6b 55%,var(--negative) 100%)}
-.lock-button.timed.low .lock-time{opacity:1;animation:timer-pulse 1s ease-in-out infinite}
+.q-action>.lock-button.timed.heating{background:color-mix(in srgb,var(--heat-color) 30%,var(--card));box-shadow:0 0 0 calc(1px + 1px*var(--heat)) var(--heat-color),0 0 calc(12px + 26px*var(--heat)) calc(6px*var(--heat)) color-mix(in srgb,var(--heat-color) 75%,transparent),0 0 calc(30px + 50px*var(--heat)) color-mix(in srgb,var(--heat-color) 35%,transparent)}
+.lock-button.timed.heating::before{background:linear-gradient(180deg,color-mix(in oklab,var(--heat-color) 35%,#fffef8) 0%,var(--heat-color) 55%,color-mix(in oklab,var(--heat-color) 80%,#000) 100%)}
+.q-action>.lock-button.timed.low{animation:timer-glow .9s ease-in-out infinite}
+@keyframes timer-glow{50%{box-shadow:0 0 0 3px var(--heat-color),0 0 calc(30px + 34px*var(--heat)) calc(6px + 10px*var(--heat)) var(--heat-color),0 0 calc(70px + 50px*var(--heat)) color-mix(in srgb,var(--heat-color) 55%,transparent)}}
+.lock-button.timed.low .lock-time{opacity:1;animation:timer-pulse .9s ease-in-out infinite}
 @keyframes timer-pulse{50%{opacity:.4}}
-@media(prefers-reduced-motion:reduce){.lock-button.timed::before{transition:none}.lock-button.timed.low .lock-time{animation:none}}
+@media(prefers-reduced-motion:reduce){.lock-button.timed::before{transition:none}.q-action>.lock-button.timed.low,.lock-button.timed.low .lock-time{animation:none}}
