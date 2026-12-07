@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
 <style>
-/* Layout: order form on the left; on the right the agent's fee beside the formula's, the agent's factor-by-factor breakdown, and a cold-vs-mild test. Stacks on phones. */
+/* Layout: order form on the left; on the right the agent's fee beside the formula's and the agent's factor-by-factor breakdown. Stacks on phones. */
 :root {
   --bg: #f3f4f7; --surface: #ffffff; --ink: #172033; --muted: #5a6478; --line: #dde1e9;
   --accent: #1d3f8f; --accent-ink: #ffffff; --amber: #b86a00; --amber-soft: #fff3df;
@@ -46,8 +46,7 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 .chip { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: 500 13px var(--body); cursor: pointer; }
 .chip:hover { border-color: var(--accent); }
 .ask { width: 100%; padding: 12px 16px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 600 16px var(--display); cursor: pointer; }
-.ask:disabled, .ghost:disabled { opacity: .6; cursor: progress; }
-.ghost { padding: 10px 14px; border: 1px solid var(--accent); border-radius: 10px; background: transparent; color: var(--accent); font: 600 15px var(--display); cursor: pointer; }
+.ask:disabled { opacity: .6; cursor: progress; }
 .trip { font: 500 13px var(--mono); color: var(--muted); margin: 0 0 14px; }
 .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .side { padding: 12px 14px; border-radius: 10px; background: var(--soft); }
@@ -70,9 +69,6 @@ td.eff { white-space: nowrap; text-align: right; font: 600 14px var(--mono); fon
 dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 14px; }
 dt { color: var(--muted); }
 dd { margin: 0; text-align: right; font: 500 14px var(--mono); font-variant-numeric: tabular-nums; }
-.coldOut { margin-top: 12px; display: grid; gap: 10px; }
-.coldOut:empty { display: none; }
-.verdict { font-weight: 600; }
 .notice { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--amber-soft); color: var(--amber); font-size: 14px; }
 details { margin-top: 16px; font-size: 14px; }
 summary { cursor: pointer; font-weight: 600; }
@@ -87,8 +83,8 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
 <div class="wrap">
   <header>
     <span class="eyebrow">NovaDash · delivery pricing</span>
-    <h1>The pricing agent vs. the formula</h1>
-    <p class="lede">Set up an order and the conditions on campus. The agent, an AI dispatcher, decides the delivery fee with only two fixed rules and explains each factor it weighed. The formula prices the same order with fixed math, for comparison.</p>
+    <h1>Ask the pricing agent for a delivery fee</h1>
+    <p class="lede">Set up an order and the conditions on campus. The agent, an AI dispatcher, recommends a delivery fee and explains each factor it weighed. The formula prices the same order with fixed math, for comparison.</p>
   </header>
 
   <div class="layout">
@@ -96,7 +92,6 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
       <h2>The order</h2>
       <div class="presets" aria-label="Example situations">
         <button type="button" class="chip" data-preset="normal">Normal lunch</button>
-        <button type="button" class="chip" data-preset="cold">Freezing, dry</button>
         <button type="button" class="chip" data-preset="rain">Rainy rush</button>
         <button type="button" class="chip" data-preset="late">Late night, few runners</button>
         <button type="button" class="chip" data-preset="cabrini">Cabrini crossing</button>
@@ -152,13 +147,6 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
       </div>
 
       <div class="block">
-        <h3>Does the cold change the fee?</h3>
-        <p class="hint">The formula ignores temperature. This asks the agent about the same order twice, at 65°F and at <span id="coldLabel">20°F</span>, so any difference is the agent's own call.</p>
-        <button class="ghost" id="coldBtn" type="button">Compare 65°F with 20°F</button>
-        <div class="coldOut" id="coldOut"></div>
-      </div>
-
-      <div class="block">
         <dl>
           <dt>Runner gets (75% of the agent's fee)</dt><dd id="runner">—</dd>
           <dt>Runner's hourly rate</dt><dd id="hourly">—</dd>
@@ -175,6 +163,7 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
           <li>The runner gets 75% of the fee and NovaDash keeps 25%.</li>
           <li>The runner must earn at least $10 an hour for the time the order takes.</li>
           <li>Trips to or from Cabrini are an inconvenience, so it should charge a bit extra for them; how much is up to it.</li>
+          <li>Weather matters a lot: rain, snow and cold should each raise the fee by a good amount, more the worse it gets.</li>
           <li>Everything else is its call: which conditions matter, which don't, and by how much. It is not shown the formula's price.</li>
           <li>If its fee would pay the runner under $10 an hour, or its answer can't be read, the page doesn't use it.</li>
         </ul>
@@ -184,7 +173,7 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
         <ul>
           <li>Runner time: 12 minutes per mile each way, plus prep wait, plus 20 minutes for a Cabrini shuttle crossing.</li>
           <li>Minimum price: $10 an hour of runner pay ÷ 0.75, rounded up to $0.25.</li>
-          <li>Surge: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +8%, snow +12%, late night +10%, Cabrini shuttle crossing +10%. Temperature and order size don't count.</li>
+          <li>Surge: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +15%, snow +25%, freezing +10% (15°F or colder +20%), late night +10%, Cabrini shuttle crossing +10%. Order size doesn't count.</li>
           <li>Price: minimum × surge × 1.25, rounded to $0.25, between $2.50 and $12.00.</li>
         </ul>
       </details>
@@ -236,11 +225,13 @@ function formula(input, opts = {}) {
   const cx = items <= 2 ? "simple" : items <= 6 ? "standard" : "complex";
   const cxAdj = cx === "simple" ? -0.05 : cx === "complex" ? 0.12 : 0;
   const wl = (w || "clear").toLowerCase();
-  const wAdj = /snow|severe|storm|ice/.test(wl) ? 0.12 : wl.includes("rain") ? 0.08 : 0;
+  const wAdj = /snow|severe|storm|ice/.test(wl) ? 0.25 : wl.includes("rain") ? 0.15 : 0;
+  const temp = input.weatherData.temperature, tn = Number(temp);
+  const coldAdj = temp == null || temp === "" || !Number.isFinite(tn) ? 0 : tn <= 15 ? 0.2 : tn <= 32 ? 0.1 : 0;
   const late = Boolean(d.is_late_night);
   const sW = opts.supplyWeight ?? 1, cW = opts.difficultyWeight ?? 1;
   const cabrini = (Number(d.extra_difficulty) || 0) > 0;
-  let surge = 1 + demand[1] / 100 + sW * supply[1] / 100 + wAdj + cW * cxAdj + (late ? 0.1 : 0) + (cabrini ? 0.1 : 0);
+  let surge = 1.0 + demand[1] / 100 + (supply[1] / 100) * sW + (wAdj + coldAdj) + cxAdj * cW + (late ? 0.1 : 0) + (cabrini ? 0.1 : 0);
   surge = Math.min(Math.max(surge, 0.75), 1.75);
   const dist = d.distance_miles;
   const distAdj = dist == null ? 0 : dist < 0.25 ? -0.08 : dist <= 0.5 ? 0 : dist <= 0.75 ? 0.1 : 0.18;
@@ -255,6 +246,7 @@ function formula(input, opts = {}) {
   if (supply[0] === "TIGHT") c.push(`only ${r.runners_online_now} runners online (down from ${r.runners_online_avg_same_time_last_week} normally)`);
   if (supply[0] === "LOOSE") c.push(`${r.runners_online_now} runners online (more than the usual ${r.runners_online_avg_same_time_last_week})`);
   if (wAdj > 0) c.push(`${wl} conditions`);
+  if (coldAdj > 0) c.push(`freezing temperatures (${temp}°F)`);
   if (cW && cx === "complex") c.push("a complex, multi-item order"); else if (cW && cx === "simple") c.push("a simple, quick order");
   if (late) c.push("it being late night, when fewer runners are usually online");
   if (distAdj > 0) c.push("a longer walk than usual"); else if (distAdj < 0) c.push("a very short walk");
@@ -276,6 +268,8 @@ Two things are fixed:
 
 Trips to or from the Cabrini campus mean waiting for and riding the shuttle, so charge a bit extra for that inconvenience; how much is up to you.
 
+Weather matters a lot to a runner walking outside. Rain, snow and cold should each raise the fee by a good amount, more the worse it gets; freezing temperatures on their own call for a clear increase, and bitter cold (around 15°F or below) a big one.
+
 Everything else is your call. Decide which conditions matter for this order, which don't, and by how much. A good fee gets a runner to take the order soon, pays them fairly for what the trip involves, and is something a student will pay.
 
 Respond with ONLY a JSON object, no other text, no markdown fences:
@@ -286,7 +280,6 @@ List every condition you looked at, including any you decided don't matter (effe
 const $ = (id) => document.getElementById(id);
 const PRESETS = {
   normal: { store: "COVA", hall: "Sullivan Hall", orders: 19, ordersUsual: 19, runners: 7, runnersUsual: 7, weather: "clear", temp: 65, late: false, items: 3, prep: 5 },
-  cold: { store: "Holy Grounds (Bartley)", hall: "Jackson Hall", orders: 19, ordersUsual: 19, runners: 7, runnersUsual: 7, weather: "clear", temp: 18, late: false, items: 3, prep: 5 },
   rain: { store: "Connelly Center", hall: "Sullivan Hall", orders: 28, ordersUsual: 18, runners: 6, runnersUsual: 7, weather: "rainy", temp: 50, late: false, items: 4, prep: 8 },
   late: { store: "Wawa", hall: "Sullivan Hall", orders: 14, ordersUsual: 12, runners: 3, runnersUsual: 6, weather: "clear", temp: 45, late: true, items: 2, prep: 4 },
   cabrini: { store: "Cascia", hall: "Sullivan Hall", orders: 19, ordersUsual: 19, runners: 7, runnersUsual: 7, weather: "cloudy", temp: 58, late: false, items: 3, prep: 5 },
@@ -299,18 +292,17 @@ $("store").innerHTML = GEO.stores.map((s) => `<option>${esc(s)}</option>`).join(
 $("hall").innerHTML = HALLS.map((h) => h.name).sort().map((s) => `<option>${esc(s)}</option>`).join("");
 
 function num(id, fallback) { const v = Number($(id).value); return $(id).value === "" || !Number.isFinite(v) ? fallback : v; }
-function buildInput(tempOverride) {
+function buildInput() {
   const t = travel($("store").value, $("hall").value);
   if (!t) return null;
   return {
     orderData: { orders_past_hour: num("orders", 19), orders_past_hour_same_day_last_week: num("ordersUsual", 19), current_unclaimed_orders: 2, avg_claim_time_past_hour_minutes: 5 },
     runnerData: { runners_online_now: num("runners", 7), runners_online_avg_this_hour: num("runnersUsual", 7), runners_online_avg_same_time_last_week: num("runnersUsual", 7) },
-    weatherData: { current_weather: $("weather").value, temperature: tempOverride ?? num("temp", 65) },
+    weatherData: { current_weather: $("weather").value, temperature: num("temp", 65) },
     orderDetails: { total_items: num("items", 3), prep_time_estimate: num("prep", 5), is_late_night: $("late").checked, ...t }
   };
 }
 const minFeeFor = (hours) => Math.ceil(((hours * 10) / 0.75) * 100) / 100;
-function coldTemp() { const t = num("temp", 65); return t < 50 ? t : 20; }
 
 // Asks the agent about one order. Resolves {price, factors, reasoning} or {error}.
 async function askAgent(sample, input) {
@@ -351,10 +343,8 @@ function showFormula() {
   const input = buildInput();
   current = input && { input, f: formula(input, FORMULA_WEIGHTS) };
   $("price").textContent = "—"; $("price").classList.add("waiting");
-  $("reason").textContent = ""; $("factorsBlock").hidden = true; $("coldOut").innerHTML = "";
+  $("reason").textContent = ""; $("factorsBlock").hidden = true;
   for (const id of ["runner", "hourly", "platform"]) $(id).textContent = "—";
-  const ct = coldTemp();
-  $("coldLabel").textContent = `${ct}°F`; $("coldBtn").textContent = `Compare 65°F with ${ct}°F`;
   if (!current) { $("trip").textContent = "Can't work out the distance for that route."; $("formulaPrice").textContent = "—"; return; }
   const d = input.orderDetails;
   $("trip").textContent = `${$("store").value} → ${$("hall").value} · ${d.distance_miles != null ? `${d.distance_miles.toFixed(2)} mi walk` : "Cabrini shuttle crossing"}`;
@@ -394,7 +384,7 @@ $("orderForm").addEventListener("input", showFormula);
 $("orderForm").addEventListener("change", showFormula);
 
 const samplePromise = window.claude ? window.claude.use("sample") : Promise.resolve(null);
-samplePromise.then((s) => { if (!s) { $("unavailable").hidden = false; $("askBtn").disabled = true; $("coldBtn").disabled = true; } });
+samplePromise.then((s) => { if (!s) { $("unavailable").hidden = false; $("askBtn").disabled = true; } });
 
 $("orderForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -408,31 +398,6 @@ $("orderForm").addEventListener("submit", async (e) => {
   const r = await askAgent(sample, asked.input);
   btn.disabled = false; btn.textContent = "Ask the agent";
   if (current === asked) showAgent(r);
-});
-
-$("coldBtn").addEventListener("click", async () => {
-  if (!current) return;
-  const sample = await samplePromise;
-  if (!sample) { $("unavailable").hidden = false; return; }
-  const asked = current, ct = coldTemp(), btn = $("coldBtn"), out = $("coldOut");
-  btn.disabled = true; btn.textContent = "Asking the agent twice…";
-  out.innerHTML = "";
-  const [mild, cold] = await Promise.all([askAgent(sample, buildInput(65)), askAgent(sample, buildInput(ct))]);
-  btn.disabled = false; btn.textContent = `Compare 65°F with ${ct}°F`;
-  if (current !== asked) return;
-  if (mild.error || cold.error) { out.innerHTML = `<p class="status warn">${esc(mild.error || cold.error)}</p>`; return; }
-  const tempWhy = (r) => {
-    const t = r.factors.find((x) => /temp|cold|chill|freez|warm|wind/i.test(`${x && x.factor} ${x && x.reading}`));
-    return t ? `${esc(t.factor)}: ${effectCell(t.effect_percent).replace(/<\/?td[^>]*>/g, "")} — ${esc(t.why)}` : "No temperature factor listed.";
-  };
-  const diff = round2(cold.price - mild.price);
-  const verdict = diff > 0 ? `The agent charges ${money(diff)} more at ${ct}°F.` : diff < 0 ? `The agent charges ${money(-diff)} less at ${ct}°F.` : `The agent decided ${ct}°F doesn't change the fee.`;
-  out.innerHTML = `
-    <p class="verdict">${verdict} The formula gives ${money(current.f.price)} at both temperatures.</p>
-    <div class="scroll"><table class="stack"><thead><tr><th>Temperature</th><th>Agent's fee</th><th>What it said about the temperature</th></tr></thead><tbody>
-      <tr><td>65°F</td><td class="eff">${money(mild.price)}</td><td>${tempWhy(mild)}</td></tr>
-      <tr><td>${ct}°F</td><td class="eff">${money(cold.price)}</td><td>${tempWhy(cold)}</td></tr>
-    </tbody></table></div>`;
 });
 
 for (const f of FIELDS) $(f).value = PRESETS.normal[f];

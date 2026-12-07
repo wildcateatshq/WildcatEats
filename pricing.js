@@ -100,8 +100,19 @@ function complexityAdjustment(complexity, totalItems) {
 
 function weatherAdjustment(weather) {
   const w = (weather || "clear").toLowerCase();
-  if (w.includes("snow") || w.includes("severe") || w.includes("storm") || w.includes("ice")) return 0.12;
-  if (w.includes("rain")) return 0.08;
+  if (w.includes("snow") || w.includes("severe") || w.includes("storm") || w.includes("ice")) return 0.25;
+  if (w.includes("rain")) return 0.15;
+  return 0;
+}
+
+// Cold makes the walk harder even when it's dry: +10% at or below freezing,
+// +20% at 15°F or colder. An unknown temperature counts as mild.
+function coldAdjustment(temperatureF) {
+  if (temperatureF == null || temperatureF === "") return 0;
+  const t = Number(temperatureF);
+  if (!Number.isFinite(t)) return 0;
+  if (t <= 15) return 0.2;
+  if (t <= 32) return 0.1;
   return 0;
 }
 
@@ -122,10 +133,11 @@ function calculateDifficulty(orderDetails) {
     Number(orderDetails.total_items) || 0
   );
   const weather_adj = weatherAdjustment(orderDetails.weather);
+  const cold_adj = coldAdjustment(orderDetails.temperature);
   const prep_adj = prepTimeAdjustment(orderDetails.prep_time_estimate);
   const extra_adj = Number(orderDetails.extra_difficulty) || 0;
-  const difficulty_multiplier = 1.0 + distance_adj + complexity_adj + weather_adj + prep_adj + extra_adj;
-  return { difficulty_multiplier, distance_adj, complexity_adj, complexity_label, weather_adj, prep_adj, extra_adj };
+  const difficulty_multiplier = 1.0 + distance_adj + complexity_adj + weather_adj + cold_adj + prep_adj + extra_adj;
+  return { difficulty_multiplier, distance_adj, complexity_adj, complexity_label, weather_adj, cold_adj, prep_adj, extra_adj };
 }
 
 // How much real-time conditions move the overall price (not the 75/25
@@ -139,7 +151,7 @@ function calculateDifficulty(orderDetails) {
 function calculateSurge({ demand, supply, difficulty, isLateNight }) {
   const demand_surge = demand.demand_adjustment / 100;
   const supply_surge = (supply.supply_adjustment / 100) * SUPPLY_WEIGHT;
-  const weather_surge = difficulty.weather_adj;
+  const weather_surge = difficulty.weather_adj + difficulty.cold_adj;
   const complexity_surge = difficulty.complexity_adj * DIFFICULTY_WEIGHT;
   const time_of_day_surge = isLateNight ? LATE_NIGHT_SURGE : 0;
   const cabrini_surge = difficulty.extra_adj > 0 ? CABRINI_SURGE : 0;
@@ -226,6 +238,7 @@ function buildReasoning({ demand, supply, difficulty, surge, orderData, runnerDa
   }
 
   if (difficulty.weather_adj > 0) clauses.push(`${(difficulty.weatherLabel || "bad weather").toLowerCase()} conditions`);
+  if (difficulty.cold_adj > 0) clauses.push(`freezing temperatures (${difficulty.temperature}°F)`);
 
   if (DIFFICULTY_WEIGHT && difficulty.complexity_label === "complex") clauses.push("a complex, multi-item order");
   else if (DIFFICULTY_WEIGHT && difficulty.complexity_label === "simple") clauses.push("a simple, quick order");
@@ -272,7 +285,7 @@ function recommendPrice(input) {
   const orderData = input.orderData || {};
   const runnerData = input.runnerData || {};
   const weatherData = input.weatherData || {};
-  const orderDetails = { ...(input.orderDetails || {}), weather: weatherData.current_weather };
+  const orderDetails = { ...(input.orderDetails || {}), weather: weatherData.current_weather, temperature: weatherData.temperature };
   const historicalData = input.historicalData || {};
   const isLateNight = Boolean(orderDetails.is_late_night);
 
@@ -280,6 +293,7 @@ function recommendPrice(input) {
   const supply = classifySupply(runnerData.runners_online_now, runnerData.runners_online_avg_same_time_last_week);
   const difficulty = calculateDifficulty(orderDetails);
   difficulty.weatherLabel = weatherData.current_weather;
+  difficulty.temperature = weatherData.temperature;
   const surge = calculateSurge({ demand, supply, difficulty, isLateNight });
 
   const { total_time_minutes, total_time_hours } = calculateTotalTime(orderDetails);

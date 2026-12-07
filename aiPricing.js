@@ -28,6 +28,8 @@ Two things are fixed:
 
 Trips to or from the Cabrini campus mean waiting for and riding the shuttle, so charge a bit extra for that inconvenience; how much is up to you.
 
+Weather matters a lot to a runner walking outside. Rain, snow and cold should each raise the fee by a good amount, more the worse it gets; freezing temperatures on their own call for a clear increase, and bitter cold (around 15°F or below) a big one.
+
 Everything else is your call. Decide which conditions matter for this order, which don't, and by how much. A good fee gets a runner to take the order soon, pays them fairly for what the trip involves, and is something a student will pay.
 
 Respond with ONLY a JSON object, no other text, no markdown fences:
