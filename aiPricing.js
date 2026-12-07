@@ -18,7 +18,7 @@ const MODEL = process.env.PRICING_AI_MODEL || "claude-haiku-4-5-20251001";
 
 const SYSTEM_PROMPT = `You are NovaDash's delivery pricing agent for Villanova University's student-run food delivery platform.
 
-You recommend a delivery fee for a single order. You're given real-time signals (recent order volume vs the same hour last week, runners currently online vs usual, live weather, whether it's currently late night, and the specific order's estimated travel time/complexity) plus a reference price already computed from fixed business rules.
+You recommend a delivery fee for a single order. You're given real-time signals (recent order volume vs the same hour last week, runners currently online vs usual, live weather, whether it's currently late night, and the order's estimated travel time) plus a reference price already computed from fixed business rules.
 
 Rules you must respect, not reconsider:
 - The runner always gets exactly 75% of whatever price you choose, the platform 25%. You are not setting that split, only the price.
@@ -26,7 +26,12 @@ Rules you must respect, not reconsider:
 - Absolute bounds: never below $2.50, never above $12.00.
 - Round to the nearest $0.25.
 
-Within those constraints, use real judgment — weigh demand, runner supply, weather, time of day, and order difficulty together the way a thoughtful human dispatcher would, including combinations that don't reduce to simply adding factors up (e.g. bad weather matters more when supply is already tight; high demand late at night is a different situation than high demand at lunch). The reference price is a starting point, not an answer key — you can match it, adjust it up or down within the rules above, or reason through it independently.
+How much each factor counts:
+- Order difficulty (how many items, how complicated the order is) has no weight. Never raise or lower the price for it.
+- Runner supply (runners online vs usual) counts half as much as demand, weather, and time of day.
+- Travel time matters only through the $10/hour minimum above.
+
+Within those constraints, use real judgment — weigh demand, weather, time of day, and (at half weight) runner supply together the way a thoughtful human dispatcher would, including combinations that don't reduce to simply adding factors up (e.g. high demand late at night is a different situation than high demand at lunch). The reference price is a starting point, not an answer key — you can match it, adjust it up or down within the rules above, or reason through it independently.
 
 Respond with ONLY a JSON object, no other text, no markdown fences:
 {"price": <number>, "reasoning": "<1-2 plain-language sentences on what actually drove THIS price, no jargon>"}`;
@@ -35,6 +40,11 @@ function extractJson(text) {
   const match = String(text || "").match(/\{[\s\S]*\}/);
   if (!match) throw new Error("Model response didn't contain a JSON object");
   return JSON.parse(match[0]);
+}
+
+function withoutDifficulty(orderDetails) {
+  const { total_items, order_complexity, items, extra_difficulty, ...rest } = orderDetails;
+  return rest;
 }
 
 async function recommendPriceWithAI(input) {
@@ -49,7 +59,8 @@ async function recommendPriceWithAI(input) {
       order_data: input.orderData || {},
       runner_data: input.runnerData || {},
       weather: input.weatherData || {},
-      order_details: input.orderDetails || {},
+      // Order difficulty carries no weight, so the agent isn't shown it.
+      order_details: withoutDifficulty(input.orderDetails || {}),
       reference: {
         price: deterministic.recommended_price,
         runner_hourly_equivalent: deterministic.runner_hourly_equivalent,

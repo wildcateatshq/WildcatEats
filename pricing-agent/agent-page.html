@@ -1,0 +1,352 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>NovaDash Pricing Agent</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<style>
+/* Layout: order form on the left, the agent's quote as a receipt-style card on the right; stacks on phones. */
+:root {
+  --bg: #f3f4f7; --surface: #ffffff; --ink: #172033; --muted: #5a6478; --line: #dde1e9;
+  --accent: #1d3f8f; --accent-ink: #ffffff; --amber: #b86a00; --amber-soft: #fff3df;
+  --good: #1d7a4a; --soft: #eef1f8;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #10141c; --surface: #181e29; --ink: #e7ebf3; --muted: #9aa4b7; --line: #2a3242;
+  --accent: #7ea2ff; --accent-ink: #0d1424; --amber: #f2b25c; --amber-soft: #2b2214;
+  --good: #5fcf93; --soft: #1f2634; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #10141c; --surface: #181e29; --ink: #e7ebf3; --muted: #9aa4b7; --line: #2a3242;
+  --accent: #7ea2ff; --accent-ink: #0d1424; --amber: #f2b25c; --amber-soft: #2b2214;
+  --good: #5fcf93; --soft: #1f2634; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--body); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { display: grid; gap: 6px; margin-bottom: 22px; }
+.eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--amber); }
+h1 { font: 700 30px/1.15 var(--display); margin: 0; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 62ch; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 780px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+h2 { font: 600 17px/1.3 var(--display); margin: 0 0 14px; }
+fieldset { border: 0; padding: 0; margin: 0 0 16px; display: grid; gap: 10px; }
+legend { font: 600 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; padding: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 420px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+input, select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: 15px var(--body); }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
+.check input { width: auto; accent-color: var(--accent); }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.chip { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 999px; padding: 6px 12px; font: 500 13px var(--body); cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.ask { width: 100%; padding: 12px 16px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 600 16px var(--display); cursor: pointer; }
+.ask:disabled { opacity: .6; cursor: progress; }
+.quote { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
+.trip { font: 500 13px var(--mono); color: var(--muted); margin: 0 0 14px; }
+.price { font: 700 52px/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.price.waiting { color: var(--muted); }
+.status { font-size: 14px; color: var(--muted); margin: 8px 0 0; min-height: 1.5em; }
+.status.warn { color: var(--amber); }
+.reason { margin: 14px 0 0; padding: 12px 14px; background: var(--soft); border-radius: 8px; }
+.reason:empty { display: none; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 18px 0 0; padding-top: 14px; border-top: 1px dashed var(--line); font-size: 14px; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; font: 500 14px var(--mono); font-variant-numeric: tabular-nums; }
+.notice { margin: 14px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--amber-soft); color: var(--amber); font-size: 14px; }
+details { margin-top: 16px; font-size: 14px; }
+summary { cursor: pointer; font-weight: 600; }
+details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
+@media (prefers-reduced-motion: no-preference) { .price { transition: color .2s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">NovaDash · delivery pricing</span>
+    <h1>Ask the pricing agent for a delivery fee</h1>
+    <p class="lede">Set up an order and the conditions on campus. The agent, an AI dispatcher, recommends a fee within NovaDash's pricing rules and says why.</p>
+  </header>
+
+  <div class="layout">
+    <form class="panel" id="orderForm" novalidate>
+      <h2>The order</h2>
+      <div class="presets" aria-label="Example situations">
+        <button type="button" class="chip" data-preset="normal">Normal lunch</button>
+        <button type="button" class="chip" data-preset="rain">Rainy rush</button>
+        <button type="button" class="chip" data-preset="late">Late night, few runners</button>
+        <button type="button" class="chip" data-preset="cabrini">Cabrini crossing</button>
+        <button type="button" class="chip" data-preset="storm">Snowstorm, everything at once</button>
+      </div>
+
+      <fieldset>
+        <legend>Route</legend>
+        <div class="grid2">
+          <label>Store<select id="store"></select></label>
+          <label>Deliver to<select id="hall"></select></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Right now on campus</legend>
+        <div class="grid2">
+          <label>Orders in the past hour<input id="orders" type="number" min="0" inputmode="numeric"></label>
+          <label>Same hour last week<input id="ordersUsual" type="number" min="0" inputmode="numeric"></label>
+          <label>Runners online<input id="runners" type="number" min="0" inputmode="numeric"></label>
+          <label>Usually online<input id="runnersUsual" type="number" min="0" inputmode="numeric"></label>
+          <label>Weather<select id="weather"><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rainy">Rain</option><option value="snowy">Snow</option></select></label>
+          <label>Temperature (°F)<input id="temp" type="number" inputmode="numeric"></label>
+        </div>
+        <label class="check"><input id="late" type="checkbox"> Late night</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>At the store</legend>
+        <div class="grid2">
+          <label>Prep wait at store (min)<input id="prep" type="number" min="0" inputmode="numeric"></label>
+        </div>
+      </fieldset>
+
+      <button class="ask" id="askBtn" type="submit">Ask the agent</button>
+    </form>
+
+    <section class="panel quote" aria-live="polite">
+      <h2>Agent's recommended fee</h2>
+      <p class="trip" id="trip"></p>
+      <div class="price waiting" id="price">—</div>
+      <p class="status" id="status">Press "Ask the agent" to get a fee.</p>
+      <p class="reason" id="reason"></p>
+      <dl>
+        <dt>Runner gets (75%)</dt><dd id="runner">—</dd>
+        <dt>Runner's hourly rate</dt><dd id="hourly">—</dd>
+        <dt>NovaDash keeps (25%)</dt><dd id="platform">—</dd>
+        <dt>Runner's estimated time</dt><dd id="minutes">—</dd>
+        <dt>Starting price given to the agent</dt><dd id="reference">—</dd>
+      </dl>
+      <p class="notice" id="unavailable" hidden>The agent runs on the viewer's own Claude account. Open this page while signed in to claude.ai and allow it to use Claude when asked.</p>
+      <details>
+        <summary>Rules the agent must follow</summary>
+        <ul>
+          <li>The runner always gets 75% of the fee and NovaDash keeps 25%.</li>
+          <li>The runner must earn at least $10 an hour for the estimated time.</li>
+          <li>The fee stays between $2.50 and $12.00, rounded to the nearest $0.25.</li>
+          <li>Order size and complexity don't change the fee.</li>
+          <li>Runner supply counts half as much as demand, weather and time of day.</li>
+          <li>It gets a starting price from NovaDash's formula, adjusted the same way, and may go above or below it.</li>
+          <li>If its answer breaks a rule or can't be read, the page falls back to the formula's price.</li>
+        </ul>
+      </details>
+    </section>
+  </div>
+</div>
+
+<script>
+const GEO = {"stores":["COVA","Cascia","Connelly Center","St. Mary's","Wawa","Holy Grounds (Bartley)"],"storeLocations":{"COVA":{"lat":40.03538279831171,"lng":-75.34114479601725},"Connelly Center":{"lat":40.035895224812755,"lng":-75.34028222907769},"St. Mary's":{"lat":40.04028393357511,"lng":-75.34165260914898},"Wawa":{"lat":40.035895224812755,"lng":-75.34028222907769},"Holy Grounds (Bartley)":{"lat":40.03481273056283,"lng":-75.3383313736512}},"cabriniStores":["Cascia"],"halls":[["Good Counsel Hall",40.03129,-75.34303],["Stanford Hall",40.03187,-75.34144],["Spit",40.03082,-75.34233],["St. Monica Hall",40.03144,-75.34048],["St. Katharine Hall",40.03594,-75.34674],["Caughlin Hall",40.0307,-75.34124],["McGuire Hall",40.03046,-75.34188],["Villanova Stadium",40.03297,-75.33669],["Finneran Pavilion",40.03368,-75.33566],["Jake Nevin Fieldhouse",40.03369,-75.3382],["Davis Center",40.03461,-75.33669],["Villanova School of Business",40.03461,-75.33838],["Driscoll Hall",40.03571,-75.33779],["Health Services Building",40.03495,-75.33733],["Sullivan Hall",40.03531,-75.3389],["Sheehan Hall",40.03462,-75.33917],["Vasey Hall",40.03514,-75.34009],["Connelly Center",40.03577,-75.34008],["Dougherty Hall",40.03539,-75.34118],["Riley Ellipse",40.03612,-75.34091],["Vic Maggitti Hall",40.03644,-75.34052],["Falvey Library",40.03735,-75.34211],["Mullen Center",40.03322,-75.33927],["Friar Hall",40.03362,-75.34018],["Dobbin Hall",40.0343,-75.34142],["Trinity Hall",40.03416,-75.34273],["Arch Hall",40.03433,-75.34342],["McGuinn Hall",40.03463,-75.3435],["Canon Hall",40.03375,-75.34114],["Hovnanian Hall",40.03375,-75.34114],["Moriarty Hall",40.03472,-75.34452],["Griffin Hall",40.03489,-75.34537],["Simpson Hall",40.03576,-75.34572],["O'Dwyer Hall",40.03606,-75.34685],["Delurey Hall",40.03677,-75.34668],["Drosdick Hall",40.03679,-75.34584],["Tolentine Hall",40.03673,-75.34442],["St. Thomas of Villanova Church",40.0359,-75.34336],["White Hall",40.03743,-75.34436],["John Barry Hall",40.03795,-75.34398],["Old Falvey",40.03743,-75.34244],["Mendel",40.03796,-75.34285],["Mendel Field",40.03746,-75.34361],["Corr Hall",40.03654,-75.34132],["Garey Hall",40.03944,-75.33977],["Charles Widger School of Law",40.03859,-75.33915],["St. Mary's Hall",40.04018,-75.34129],["Jackson Hall",40.04145,-75.34429],["St. Clare Hall",40.04202,-75.34449],["Welsh Hall",40.04218,-75.34311],["Rudolph Hall",40.04187,-75.34313],["Moulden Hall",40.04124,-75.34297],["Gallen Hall",40.04078,-75.34398],["Farley Hall",40.04014,-75.34362],["Klekotka Hall",40.0405,-75.34244],["Higgins Soccer Complex",40.04202,-75.34567],["St. Rita's Hall",40.03606,-75.34276],["Austin Hall",40.0359,-75.34179],["Alumni Hall",40.03645,-75.34259],["Fedigan Hall",40.03738,-75.3455],["Xavier Hall",1],["Thomas Hall",1],["Josephine Hall",1],["Francesca Hall",1],["Stanton Hall",1],["Nicholas Hall",1],["Rosseter Hall",1],["Montefalco Hall",1],["Iadarola Center",1],["Grace Hall",1],["Ortiz Hall",1],["Bellesini Hall",1],["Dixon Center",1]]};
+
+// ---------- campus geography (same rules as NovaDash's locations.js) ----------
+const CABRINI_CROSSING_MINUTES = 20, CABRINI_CROSSING_DIFFICULTY = 0.15, CABRINI_LOCAL_MILES = 0.3;
+const rad = (d) => d * Math.PI / 180;
+function miles(a, b) {
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.asin(Math.sqrt(h));
+}
+const HALLS = GEO.halls.map(([name, a, b]) => a === 1 ? { name, cabrini: true } : { name, lat: a, lng: b });
+function travel(store, hallName) {
+  const hall = HALLS.find((h) => h.name === hallName);
+  if (!hall) return null;
+  const storeCab = GEO.cabriniStores.includes(store), hallCab = Boolean(hall.cabrini);
+  if (storeCab && hallCab) return { distance_miles: CABRINI_LOCAL_MILES };
+  if (storeCab !== hallCab) return { extra_travel_minutes: CABRINI_CROSSING_MINUTES, extra_difficulty: CABRINI_CROSSING_DIFFICULTY };
+  const loc = GEO.storeLocations[store];
+  if (!loc) return null;
+  return { distance_miles: Math.round(miles(loc, hall) * 100) / 100 };
+}
+
+// ---------- the formula (same math as NovaDash's pricing.js) ----------
+const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+const upQuarter = (n) => round2(Math.ceil(n / 0.25) * 0.25);
+const nearQuarter = (n) => round2(Math.round(n / 0.25) * 0.25);
+const money = (n) => `$${round2(n).toFixed(2)}`;
+const ratio = (a, b) => (!Number.isFinite(b) || b <= 0 || !Number.isFinite(a)) ? 1 : a / b;
+function split(price, hours) {
+  const runner = round2(price * 0.75);
+  const hourly = round2(runner / hours);
+  return { runner, platform: round2(price - runner), hourly, below: hourly < 9.99 };
+}
+function formula(input, opts = {}) {
+  const o = input.orderData, r = input.runnerData, d = input.orderDetails, w = input.weatherData.current_weather;
+  const dr = ratio(o.orders_past_hour, o.orders_past_hour_same_day_last_week);
+  const demand = dr > 1.2 ? ["HIGH", 8] : dr < 0.8 ? ["LOW", -7] : ["MEDIUM", 0];
+  const sr = ratio(r.runners_online_now, r.runners_online_avg_same_time_last_week);
+  const supply = sr < 0.7 ? ["TIGHT", 4] : sr > 1.2 ? ["LOOSE", -3] : ["NORMAL", 0];
+  const items = Number(d.total_items) || 0;
+  const cx = items <= 2 ? "simple" : items <= 6 ? "standard" : "complex";
+  const cxAdj = cx === "simple" ? -0.05 : cx === "complex" ? 0.12 : 0;
+  const wl = (w || "clear").toLowerCase();
+  const wAdj = /snow|severe|storm|ice/.test(wl) ? 0.12 : wl.includes("rain") ? 0.08 : 0;
+  const late = Boolean(d.is_late_night);
+  const sW = opts.supplyWeight ?? 1, cW = opts.difficultyWeight ?? 1;
+  let surge = 1 + demand[1] / 100 + sW * supply[1] / 100 + wAdj + cW * cxAdj + (late ? 0.1 : 0);
+  surge = Math.min(Math.max(surge, 0.75), 1.75);
+  const dist = d.distance_miles;
+  const distAdj = dist == null ? 0 : dist < 0.25 ? -0.08 : dist <= 0.5 ? 0 : dist <= 0.75 ? 0.1 : 0.18;
+  const minutes = (Number(dist) || 0) * 12 * 2 + (Number(d.prep_time_estimate) || 0) + (Number(d.extra_travel_minutes) || 0);
+  const hours = Math.max(minutes, 1) / 60;
+  const floor = (hours * 10) / 0.75;
+  let price = nearQuarter(upQuarter(floor) * surge * 1.25);
+  price = Math.min(Math.max(price, 2.5), 12);
+  const c = [];
+  if (demand[0] === "HIGH") c.push(`high demand (${o.orders_past_hour} orders in the past hour vs ${o.orders_past_hour_same_day_last_week} usual)`);
+  if (demand[0] === "LOW") c.push(`low demand (${o.orders_past_hour} orders in the past hour vs ${o.orders_past_hour_same_day_last_week} usual)`);
+  if (supply[0] === "TIGHT") c.push(`only ${r.runners_online_now} runners online (down from ${r.runners_online_avg_same_time_last_week} normally)`);
+  if (supply[0] === "LOOSE") c.push(`${r.runners_online_now} runners online (more than the usual ${r.runners_online_avg_same_time_last_week})`);
+  if (wAdj > 0) c.push(`${wl} conditions`);
+  if (cW && cx === "complex") c.push("a complex, multi-item order"); else if (cW && cx === "simple") c.push("a simple, quick order");
+  if (late) c.push("it being late night, when fewer runners are usually online");
+  if (distAdj > 0) c.push("a longer walk than usual"); else if (distAdj < 0) c.push("a very short walk");
+  if ((Number(d.extra_difficulty) || 0) > 0) c.push("a cross-campus shuttle crossing to/from Cabrini");
+  let reasoning = "Standard conditions all around — no surge applied.";
+  if (c.length) { reasoning = `${c.join(", ")} shaped this price (runner still gets a fixed 75% of it).`; reasoning = reasoning[0].toUpperCase() + reasoning.slice(1); }
+  return { price, minutes, hours, reasoning, split: split(price, hours) };
+}
+
+// ---------- the agent's instructions (from NovaDash's aiPricing.js; order difficulty removed, runner supply at half weight) ----------
+const AGENT_INSTRUCTIONS = `You are NovaDash's delivery pricing agent for Villanova University's student-run food delivery platform.
+
+You recommend a delivery fee for a single order. You're given real-time signals (recent order volume vs the same hour last week, runners currently online vs usual, live weather, whether it's currently late night, and the order's estimated travel time) plus a reference price already computed from fixed business rules.
+
+Rules you must respect, not reconsider:
+- The runner always gets exactly 75% of whatever price you choose, the platform 25%. You are not setting that split, only the price.
+- The runner must earn at least $10/hour for the order's estimated total time (walking + prep wait, given to you as total_time_hours). Never recommend a price whose 75% runner share, divided by total_time_hours, comes out under $10/hour.
+- Absolute bounds: never below $2.50, never above $12.00.
+- Round to the nearest $0.25.
+
+How much each factor counts:
+- Order difficulty (how many items, how complicated the order is) has no weight. Never raise or lower the price for it.
+- Runner supply (runners online vs usual) counts half as much as demand, weather, and time of day.
+- Travel time matters only through the $10/hour minimum above.
+
+Within those constraints, use real judgment — weigh demand, weather, time of day, and (at half weight) runner supply together the way a thoughtful human dispatcher would, including combinations that don't reduce to simply adding factors up (e.g. high demand late at night is a different situation than high demand at lunch). The reference price is a starting point, not an answer key — you can match it, adjust it up or down within the rules above, or reason through it independently.
+
+Respond with ONLY a JSON object, no other text, no markdown fences:
+{"price": <number>, "reasoning": "<1-2 plain-language sentences on what actually drove THIS price, no jargon>"}`;
+
+// ---------- page ----------
+const $ = (id) => document.getElementById(id);
+const PRESETS = {
+  normal: { store: "COVA", hall: "Sullivan Hall", orders: 19, ordersUsual: 19, runners: 7, runnersUsual: 7, weather: "clear", temp: 65, late: false, items: 3, prep: 5 },
+  rain: { store: "Connelly Center", hall: "Sullivan Hall", orders: 28, ordersUsual: 18, runners: 6, runnersUsual: 7, weather: "rainy", temp: 50, late: false, items: 4, prep: 8 },
+  late: { store: "Wawa", hall: "Sullivan Hall", orders: 14, ordersUsual: 12, runners: 3, runnersUsual: 6, weather: "clear", temp: 45, late: true, items: 2, prep: 4 },
+  cabrini: { store: "Cascia", hall: "Sullivan Hall", orders: 19, ordersUsual: 19, runners: 7, runnersUsual: 7, weather: "cloudy", temp: 58, late: false, items: 3, prep: 5 },
+  storm: { store: "COVA", hall: "Sullivan Hall", orders: 28, ordersUsual: 18, runners: 4, runnersUsual: 8, weather: "snowy", temp: 20, late: true, items: 9, prep: 10 }
+};
+const FIELDS = ["store", "hall", "orders", "ordersUsual", "runners", "runnersUsual", "weather", "temp", "prep"];
+const AGENT_WEIGHTS = { supplyWeight: 0.5, difficultyWeight: 0 };
+
+$("store").innerHTML = GEO.stores.map((s) => `<option>${s.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</option>`).join("");
+$("hall").innerHTML = HALLS.map((h) => h.name).sort().map((s) => `<option>${s.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</option>`).join("");
+
+function applyPreset(p) {
+  for (const f of FIELDS) $(f).value = p[f];
+  $("late").checked = p.late;
+  showReference();
+}
+function num(id, fallback) { const v = Number($(id).value); return $(id).value === "" || !Number.isFinite(v) ? fallback : v; }
+function buildInput() {
+  const t = travel($("store").value, $("hall").value);
+  if (!t) return null;
+  return {
+    orderData: { orders_past_hour: num("orders", 19), orders_past_hour_same_day_last_week: num("ordersUsual", 19), current_unclaimed_orders: 2, avg_claim_time_past_hour_minutes: 5 },
+    runnerData: { runners_online_now: num("runners", 7), runners_online_avg_this_hour: num("runnersUsual", 7), runners_online_avg_same_time_last_week: num("runnersUsual", 7) },
+    weatherData: { current_weather: $("weather").value, temperature: num("temp", 65) },
+    orderDetails: { prep_time_estimate: num("prep", 5), is_late_night: $("late").checked, ...t }
+  };
+}
+function tripText(d) {
+  return d.distance_miles != null ? `${$("store").value} → ${$("hall").value} · ${d.distance_miles.toFixed(2)} mi walk` : `${$("store").value} → ${$("hall").value} · Cabrini shuttle crossing`;
+}
+let current = null;
+function showReference() {
+  const input = buildInput();
+  current = input && { input, f: formula(input, AGENT_WEIGHTS) };
+  $("price").textContent = "—"; $("price").classList.add("waiting");
+  $("reason").textContent = "";
+  for (const id of ["runner", "hourly", "platform"]) $(id).textContent = "—";
+  if (!current) { $("trip").textContent = "Can't work out the distance for that route."; return; }
+  $("trip").textContent = tripText(input.orderDetails);
+  $("minutes").textContent = `${Math.round(current.f.minutes)} min`;
+  $("reference").textContent = money(current.f.price);
+  $("status").className = "status";
+  $("status").textContent = 'Press "Ask the agent" to get a fee.';
+}
+function showQuote(price, reason, note) {
+  const s = split(price, current.f.hours);
+  $("price").textContent = money(price); $("price").classList.remove("waiting");
+  $("reason").textContent = reason;
+  $("runner").textContent = money(s.runner);
+  $("hourly").textContent = `$${s.hourly.toFixed(2)}/hr`;
+  $("platform").textContent = money(s.platform);
+  const diff = round2(price - current.f.price);
+  $("status").className = note ? "status warn" : "status";
+  $("status").textContent = note || (diff === 0 ? "Same as the formula's price." : `${diff > 0 ? "+" : "−"}${money(Math.abs(diff))} vs the formula's price.`);
+}
+
+document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => applyPreset(PRESETS[b.dataset.preset])));
+$("orderForm").addEventListener("input", showReference);
+$("orderForm").addEventListener("change", showReference);
+
+let samplePromise = window.claude ? window.claude.use("sample") : Promise.resolve(null);
+samplePromise.then((s) => { if (!s) { $("unavailable").hidden = false; $("askBtn").disabled = true; } });
+
+const COPY = {
+  not_granted: "The agent wasn't allowed to use Claude in this view.",
+  sampling_disabled: "Claude isn't available on this account.",
+  rate_limited: "Too many requests just now. Wait a minute and try again.",
+  session_expired: "Sign in to claude.ai again, then try again.",
+  invalid_json: "The agent's answer couldn't be read, so this is the formula's price.",
+};
+
+$("orderForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showReference();
+  if (!current) return;
+  const sample = await samplePromise;
+  if (!sample) { $("unavailable").hidden = false; return; }
+  const { input, f } = current;
+  const btn = $("askBtn"); btn.disabled = true; btn.textContent = "Asking the agent…";
+  $("status").className = "status"; $("status").textContent = "The agent is weighing the conditions…";
+  const payload = {
+    order_data: input.orderData, runner_data: input.runnerData, weather: input.weatherData, order_details: (({ extra_difficulty, ...rest }) => rest)(input.orderDetails),
+    reference: { price: money(f.price), runner_hourly_equivalent: `$${f.split.hourly.toFixed(2)}/hour`, total_time_minutes: Math.round(f.minutes), total_time_hours: f.hours, reasoning: f.reasoning }
+  };
+  const asked = current;
+  try {
+    const answer = await sample.json(`${AGENT_INSTRUCTIONS}\n\nHere is the order:\n${JSON.stringify(payload)}`, { modelTier: "quick" });
+    if (current !== asked) return;
+    const raw = Number(answer && answer.price);
+    const reason = String((answer && answer.reasoning) || "").trim().slice(0, 500);
+    if (!Number.isFinite(raw) || !reason) {
+      showQuote(f.price, f.reasoning, "The agent's answer was incomplete, so this is the formula's price.");
+    } else {
+      const price = nearQuarter(Math.min(Math.max(raw, 2.5), 12));
+      if (split(price, f.hours).below) showQuote(f.price, f.reasoning, `The agent suggested ${money(price)}, which pays the runner under $10/hr, so this is the formula's price.`);
+      else showQuote(price, reason);
+    }
+  } catch (err) {
+    if (current !== asked) return;
+    const code = err && err.code;
+    if (code === "not_granted" || code === "sampling_disabled") { $("unavailable").hidden = false; }
+    showQuote(f.price, f.reasoning, COPY[code] ? `${COPY[code]}${code === "invalid_json" ? "" : " Showing the formula's price."}` : "The agent couldn't answer just now, so this is the formula's price. Try again in a moment.");
+  } finally {
+    btn.disabled = false; btn.textContent = "Ask the agent";
+  }
+});
+
+applyPreset(PRESETS.normal);
+</script>
+
+</body></html>

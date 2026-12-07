@@ -7,8 +7,9 @@
 // price that keeps runners at or above $10/hour.
 //
 // The runner/platform split is a static 75/25 — demand, supply, weather,
-// order complexity, and time of day don't move that percentage. They still
-// move the overall PRICE though (via a surge multiplier below), same as
+// and time of day don't move that percentage. They still move the overall
+// PRICE though (via a surge multiplier below; runner supply at half weight,
+// order complexity at none — see SUPPLY_WEIGHT / DIFFICULTY_WEIGHT), same as
 // real travel time (distance, prep wait, a Cabrini shuttle crossing) does
 // through the $10/hour floor — the split of whatever that price ends up
 // being is just always 75/25, so both sides move together.
@@ -29,6 +30,12 @@ const PRICE_MULTIPLIER = 1.25;
 const SURGE_MIN = 0.75;
 const SURGE_MAX = 1.75;
 const LATE_NIGHT_SURGE = 0.1; // fewer runners tend to be online late
+
+// How much two conditions count toward surge, relative to their base
+// adjustments: runner supply counts half as much (+2% tight / -1.5% loose),
+// and order difficulty (item count / complexity) doesn't move the price at all.
+const SUPPLY_WEIGHT = 0.5;
+const DIFFICULTY_WEIGHT = 0;
 
 function round2(n) {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -128,9 +135,9 @@ function calculateDifficulty(orderDetails) {
 // them.
 function calculateSurge({ demand, supply, difficulty, isLateNight }) {
   const demand_surge = demand.demand_adjustment / 100;
-  const supply_surge = supply.supply_adjustment / 100;
+  const supply_surge = (supply.supply_adjustment / 100) * SUPPLY_WEIGHT;
   const weather_surge = difficulty.weather_adj;
-  const complexity_surge = difficulty.complexity_adj;
+  const complexity_surge = difficulty.complexity_adj * DIFFICULTY_WEIGHT;
   const time_of_day_surge = isLateNight ? LATE_NIGHT_SURGE : 0;
   let surge_multiplier = 1.0 + demand_surge + supply_surge + weather_surge + complexity_surge + time_of_day_surge;
   surge_multiplier = Math.min(Math.max(surge_multiplier, SURGE_MIN), SURGE_MAX);
@@ -216,8 +223,8 @@ function buildReasoning({ demand, supply, difficulty, surge, orderData, runnerDa
 
   if (difficulty.weather_adj > 0) clauses.push(`${(difficulty.weatherLabel || "bad weather").toLowerCase()} conditions`);
 
-  if (difficulty.complexity_label === "complex") clauses.push("a complex, multi-item order");
-  else if (difficulty.complexity_label === "simple") clauses.push("a simple, quick order");
+  if (DIFFICULTY_WEIGHT && difficulty.complexity_label === "complex") clauses.push("a complex, multi-item order");
+  else if (DIFFICULTY_WEIGHT && difficulty.complexity_label === "simple") clauses.push("a simple, quick order");
 
   if (isLateNight) clauses.push("it being late night, when fewer runners are usually online");
 
