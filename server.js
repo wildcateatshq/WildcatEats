@@ -559,10 +559,15 @@ function estimateItemCount(itemsText) {
 // Known gap: runner presence isn't logged historically (only live, in
 // runnerPresence above), so runners_online_avg_this_hour/last_week fall
 // back to the current count — i.e. supply reads as NORMAL until a presence
-// history table gets added.
+// history table gets added. For the same reason there's no 6-week runner
+// average yet: runners_online_avg_same_hour_last_6_weeks is null.
+//
+// The AI agent (aiPricing.js) judges demand against the average of the same
+// hour over the last 6 weeks, so one unusual week doesn't throw it off; the
+// formula (pricing.js) still compares with the same hour last week.
 async function buildPricingInput({ travel, total_items, order_complexity, prep_time_estimate, items, store, hall }) {
   const now = Date.now();
-  const [ordersPastHour, ordersSameHourLastWeek, openOrders, avgClaimMinutes, runnersOnlineNow, currentWeather, pricingHistory] =
+  const [ordersPastHour, ordersSameHourLastWeek, openOrders, avgClaimMinutes, runnersOnlineNow, currentWeather, pricingHistory, ...ordersSameHourPastWeeks] =
     await Promise.all([
       db.countOrdersCreatedInRange(now - HOUR_MS, now),
       db.countOrdersCreatedInRange(now - WEEK_MS - HOUR_MS, now - WEEK_MS),
@@ -570,20 +575,25 @@ async function buildPricingInput({ travel, total_items, order_complexity, prep_t
       db.getAvgClaimTimeMinutes(now - HOUR_MS, now),
       countRunnersOnlineNow(),
       weather.getCurrentWeather(),
-      db.getPricingHistory(now - 30 * 24 * HOUR_MS)
+      db.getPricingHistory(now - 30 * 24 * HOUR_MS),
+      ...[1, 2, 3, 4, 5, 6].map((w) => db.countOrdersCreatedInRange(now - w * WEEK_MS - HOUR_MS, now - w * WEEK_MS))
     ]);
+  const ordersSameHourAvg6Weeks =
+    Math.round((ordersSameHourPastWeeks.reduce((sum, n) => sum + (Number(n) || 0), 0) / 6) * 10) / 10;
 
   return {
     orderData: {
       orders_past_hour: ordersPastHour,
       orders_past_hour_same_day_last_week: ordersSameHourLastWeek,
+      orders_same_hour_avg_last_6_weeks: ordersSameHourAvg6Weeks,
       current_unclaimed_orders: openOrders.length,
       avg_claim_time_past_hour_minutes: avgClaimMinutes
     },
     runnerData: {
       runners_online_now: runnersOnlineNow,
       runners_online_avg_this_hour: runnersOnlineNow,
-      runners_online_avg_same_time_last_week: runnersOnlineNow
+      runners_online_avg_same_time_last_week: runnersOnlineNow,
+      runners_online_avg_same_hour_last_6_weeks: null
     },
     weatherData: currentWeather,
     orderDetails: {

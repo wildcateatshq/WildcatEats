@@ -20,11 +20,17 @@ const MODEL = process.env.PRICING_AI_MODEL || "claude-haiku-4-5-20251001";
 
 const SYSTEM_PROMPT = `You are NovaDash's delivery pricing agent. NovaDash is a student-run food delivery service at Villanova University: students order from campus stores, and other students ("runners") pick the food up and walk it to their hall.
 
-Recommend the delivery fee for one order. You're given what's happening right now: orders in the past hour vs the same hour last week, runners online vs usual, the weather and temperature, whether it's late night, the route and how long the runner should take, and the size of the order.
+Recommend the delivery fee for one order. You're given what's happening right now: orders in the past hour next to the average for this same hour over the last 6 weeks, runners online next to their 6-week average for this hour, how many orders are waiting unclaimed and how fast orders are getting claimed, the weather and temperature, whether it's late night, the route and how long the runner should take, and the size of the order.
 
 Two things are fixed:
 - The runner gets 75% of the fee and NovaDash keeps 25%. You set only the fee.
 - The runner must earn at least $10 an hour for the time this order takes (total_time_hours). A fee whose 75% share comes out under $10 an hour won't be used. lowest_fee_for_10_per_hour is that minimum.
+
+Your most important job is balancing supply and demand, so NovaDash gets a steady flow of orders and steady income. Judge busy and quiet against the 6-week averages, never against any single past week.
+- When orders are well above their 6-week average, or runners are well below theirs, or orders are piling up unclaimed and slow to get claimed, raise the fee firmly. A higher fee keeps runners going and slows orders down to what the runners online can handle. The bigger the gap, the bigger the increase, and more again when it's busy and short on runners at the same time.
+- When orders are well below their 6-week average and there are plenty of runners, lower the fee to bring orders in, down toward lowest_fee_for_10_per_hour if needed. Getting the order placed matters more than a few extra cents on it.
+- When orders and runners are both near their usual levels, keep the fee at a normal level.
+If a 6-week average is missing (null), judge that side from the other signals you have.
 
 Trips to or from the Cabrini campus mean waiting for and riding the shuttle, so charge a bit extra for that inconvenience; how much is up to you.
 
@@ -33,13 +39,37 @@ Weather matters a lot to a runner walking outside. Rain, snow and cold should ea
 Everything else is your call. Decide which conditions matter for this order, which don't, and by how much. A good fee gets a runner to take the order soon, pays them fairly for what the trip involves, and is something a student will pay.
 
 Respond with ONLY a JSON object, no other text, no markdown fences:
-{"price": <fee in dollars>, "factors": [{"factor": "<short name>", "reading": "<what you saw>", "effect_percent": <how much this moved your fee vs the same order on an ordinary afternoon, e.g. 6 or -3 or 0>, "why": "<one short sentence>"}], "reasoning": "<1-2 plain-language sentences on what drove this fee>"}
+{"price": <fee in dollars>, "factors": [{"factor": "<short name>", "reading": "<what you saw>", "effect_percent": <how much this moved your fee vs the same order at a normal hour, e.g. 6 or -3 or 0>, "why": "<one short sentence>"}], "reasoning": "<1-2 plain-language sentences on what drove this fee>"}
 List every condition you looked at, including any you decided don't matter (effect_percent 0).`;
 
 function extractJson(text) {
   const match = String(text || "").match(/\{[\s\S]*\}/);
   if (!match) throw new Error("Model response didn't contain a JSON object");
   return JSON.parse(match[0]);
+}
+
+// What the agent sees of demand and supply: now vs the average for this same
+// hour over the last 6 weeks (falling back to last week only when no 6-week
+// figure was supplied at all, e.g. in compare-pricing.js), plus the backlog.
+function agentMarket(input) {
+  const od = input.orderData || {}, rd = input.runnerData || {};
+  const ordersAvg = od.orders_same_hour_avg_last_6_weeks !== undefined ? od.orders_same_hour_avg_last_6_weeks : od.orders_past_hour_same_day_last_week;
+  const runnersAvg = rd.runners_online_avg_same_hour_last_6_weeks !== undefined ? rd.runners_online_avg_same_hour_last_6_weeks : rd.runners_online_avg_same_time_last_week;
+  const vs = (now, avg) => (Number(avg) > 0 && Number.isFinite(Number(now)) ? Math.round((Number(now) / Number(avg)) * 100) / 100 : null);
+  return {
+    order_data: {
+      orders_past_hour: od.orders_past_hour ?? null,
+      orders_same_hour_avg_last_6_weeks: ordersAvg ?? null,
+      orders_vs_6_week_avg: vs(od.orders_past_hour, ordersAvg),
+      current_unclaimed_orders: od.current_unclaimed_orders ?? null,
+      avg_claim_time_past_hour_minutes: od.avg_claim_time_past_hour_minutes ?? null
+    },
+    runner_data: {
+      runners_online_now: rd.runners_online_now ?? null,
+      runners_online_avg_same_hour_last_6_weeks: runnersAvg ?? null,
+      runners_vs_6_week_avg: vs(rd.runners_online_now, runnersAvg)
+    }
+  };
 }
 
 // Lowest fee whose 75% share pays $10/hour for this many hours, rounded up to the cent.
@@ -58,8 +88,7 @@ async function recommendPriceWithAI(input) {
     const { extra_difficulty, ...rest } = input.orderDetails || {};
     const orderDetails = extra_difficulty ? { ...rest, cabrini_shuttle_crossing: true } : rest;
     const userPayload = {
-      order_data: input.orderData || {},
-      runner_data: input.runnerData || {},
+      ...agentMarket(input),
       weather: input.weatherData || {},
       order_details: orderDetails,
       runner_time: {

@@ -92,6 +92,8 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
       <h2>The order</h2>
       <div class="presets" aria-label="Example situations">
         <button type="button" class="chip" data-preset="normal">Normal lunch</button>
+        <button type="button" class="chip" data-preset="rush">Dinner rush, few runners</button>
+        <button type="button" class="chip" data-preset="slow">Slow hour, lots of runners</button>
         <button type="button" class="chip" data-preset="rain">Rainy rush</button>
         <button type="button" class="chip" data-preset="late">Late night, few runners</button>
         <button type="button" class="chip" data-preset="cabrini">Cabrini crossing</button>
@@ -110,9 +112,9 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
         <legend>Right now on campus</legend>
         <div class="grid2">
           <label>Orders in the past hour<input id="orders" type="number" min="0" inputmode="numeric"></label>
-          <label>Same hour last week<input id="ordersUsual" type="number" min="0" inputmode="numeric"></label>
+          <label>Usual at this hour (6-week avg)<input id="ordersUsual" type="number" min="0" inputmode="numeric"></label>
           <label>Runners online<input id="runners" type="number" min="0" inputmode="numeric"></label>
-          <label>Usually online<input id="runnersUsual" type="number" min="0" inputmode="numeric"></label>
+          <label>Usual at this hour (6-week avg)<input id="runnersUsual" type="number" min="0" inputmode="numeric"></label>
           <label>Weather<select id="weather"><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rainy">Rain</option><option value="snowy">Snow</option></select></label>
           <label>Temperature (°F)<input id="temp" type="number" inputmode="numeric"></label>
         </div>
@@ -162,6 +164,7 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
         <ul>
           <li>The runner gets 75% of the fee and NovaDash keeps 25%.</li>
           <li>The runner must earn at least $10 an hour for the time the order takes.</li>
+          <li>Its main job is balancing supply and demand against the 6-week averages for this hour: raise the fee firmly when it's busy or short on runners, and lower it to bring orders in when it's quiet with plenty of runners.</li>
           <li>Trips to or from Cabrini are an inconvenience, so it should charge a bit extra for them; how much is up to it.</li>
           <li>Weather matters a lot: rain, snow and cold should each raise the fee by a good amount, more the worse it gets.</li>
           <li>Everything else is its call: which conditions matter, which don't, and by how much. It is not shown the formula's price.</li>
@@ -173,7 +176,7 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
         <ul>
           <li>Runner time: 12 minutes per mile each way, plus prep wait, plus 20 minutes for a Cabrini shuttle crossing.</li>
           <li>Minimum price: $10 an hour of runner pay ÷ 0.75, rounded up to $0.25.</li>
-          <li>Surge: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +8%, snow +12%, late night +10%. Temperature and order size don't count.</li>
+          <li>Surge: busy (over 1.2× usual) +8%, quiet (under 0.8×) −7%, few runners +2%, many runners −1.5%, rain +8%, snow +12%, late night +10%. Temperature and order size don't count.</li>
           <li>Price: minimum × surge × 1.25, rounded to $0.25, between $2.50 and $12.00.</li>
         </ul>
       </details>
@@ -256,11 +259,17 @@ const FORMULA_WEIGHTS = { supplyWeight: 0.5, difficultyWeight: 0 };
 // ---------- the agent's instructions (same as NovaDash's aiPricing.js) ----------
 const AGENT_INSTRUCTIONS = `You are NovaDash's delivery pricing agent. NovaDash is a student-run food delivery service at Villanova University: students order from campus stores, and other students ("runners") pick the food up and walk it to their hall.
 
-Recommend the delivery fee for one order. You're given what's happening right now: orders in the past hour vs the same hour last week, runners online vs usual, the weather and temperature, whether it's late night, the route and how long the runner should take, and the size of the order.
+Recommend the delivery fee for one order. You're given what's happening right now: orders in the past hour next to the average for this same hour over the last 6 weeks, runners online next to their 6-week average for this hour, how many orders are waiting unclaimed and how fast orders are getting claimed, the weather and temperature, whether it's late night, the route and how long the runner should take, and the size of the order.
 
 Two things are fixed:
 - The runner gets 75% of the fee and NovaDash keeps 25%. You set only the fee.
 - The runner must earn at least $10 an hour for the time this order takes (total_time_hours). A fee whose 75% share comes out under $10 an hour won't be used. lowest_fee_for_10_per_hour is that minimum.
+
+Your most important job is balancing supply and demand, so NovaDash gets a steady flow of orders and steady income. Judge busy and quiet against the 6-week averages, never against any single past week.
+- When orders are well above their 6-week average, or runners are well below theirs, or orders are piling up unclaimed and slow to get claimed, raise the fee firmly. A higher fee keeps runners going and slows orders down to what the runners online can handle. The bigger the gap, the bigger the increase, and more again when it's busy and short on runners at the same time.
+- When orders are well below their 6-week average and there are plenty of runners, lower the fee to bring orders in, down toward lowest_fee_for_10_per_hour if needed. Getting the order placed matters more than a few extra cents on it.
+- When orders and runners are both near their usual levels, keep the fee at a normal level.
+If a 6-week average is missing (null), judge that side from the other signals you have.
 
 Trips to or from the Cabrini campus mean waiting for and riding the shuttle, so charge a bit extra for that inconvenience; how much is up to you.
 
@@ -269,13 +278,15 @@ Weather matters a lot to a runner walking outside. Rain, snow and cold should ea
 Everything else is your call. Decide which conditions matter for this order, which don't, and by how much. A good fee gets a runner to take the order soon, pays them fairly for what the trip involves, and is something a student will pay.
 
 Respond with ONLY a JSON object, no other text, no markdown fences:
-{"price": <fee in dollars>, "factors": [{"factor": "<short name>", "reading": "<what you saw>", "effect_percent": <how much this moved your fee vs the same order on an ordinary afternoon, e.g. 6 or -3 or 0>, "why": "<one short sentence>"}], "reasoning": "<1-2 plain-language sentences on what drove this fee>"}
+{"price": <fee in dollars>, "factors": [{"factor": "<short name>", "reading": "<what you saw>", "effect_percent": <how much this moved your fee vs the same order at a normal hour, e.g. 6 or -3 or 0>, "why": "<one short sentence>"}], "reasoning": "<1-2 plain-language sentences on what drove this fee>"}
 List every condition you looked at, including any you decided don't matter (effect_percent 0).`;
 
 // ---------- page ----------
 const $ = (id) => document.getElementById(id);
 const PRESETS = {
   normal: { store: "COVA", hall: "Sullivan Hall", orders: 19, ordersUsual: 19, runners: 7, runnersUsual: 7, weather: "clear", temp: 65, late: false, items: 3, prep: 5 },
+  rush: { store: "COVA", hall: "Sullivan Hall", orders: 34, ordersUsual: 20, runners: 4, runnersUsual: 8, weather: "clear", temp: 55, late: false, items: 3, prep: 8 },
+  slow: { store: "COVA", hall: "Sullivan Hall", orders: 5, ordersUsual: 18, runners: 12, runnersUsual: 7, weather: "clear", temp: 62, late: false, items: 3, prep: 4 },
   rain: { store: "Connelly Center", hall: "Sullivan Hall", orders: 28, ordersUsual: 18, runners: 6, runnersUsual: 7, weather: "rainy", temp: 50, late: false, items: 4, prep: 8 },
   late: { store: "Wawa", hall: "Sullivan Hall", orders: 14, ordersUsual: 12, runners: 3, runnersUsual: 6, weather: "clear", temp: 45, late: true, items: 2, prep: 4 },
   cabrini: { store: "Cascia", hall: "Sullivan Hall", orders: 19, ordersUsual: 19, runners: 7, runnersUsual: 7, weather: "cloudy", temp: 58, late: false, items: 3, prep: 5 },
@@ -292,10 +303,31 @@ function buildInput() {
   const t = travel($("store").value, $("hall").value);
   if (!t) return null;
   return {
-    orderData: { orders_past_hour: num("orders", 19), orders_past_hour_same_day_last_week: num("ordersUsual", 19), current_unclaimed_orders: 2, avg_claim_time_past_hour_minutes: 5 },
-    runnerData: { runners_online_now: num("runners", 7), runners_online_avg_this_hour: num("runnersUsual", 7), runners_online_avg_same_time_last_week: num("runnersUsual", 7) },
+    orderData: { orders_past_hour: num("orders", 19), orders_past_hour_same_day_last_week: num("ordersUsual", 19), orders_same_hour_avg_last_6_weeks: num("ordersUsual", 19), current_unclaimed_orders: 2, avg_claim_time_past_hour_minutes: 5 },
+    runnerData: { runners_online_now: num("runners", 7), runners_online_avg_this_hour: num("runnersUsual", 7), runners_online_avg_same_time_last_week: num("runnersUsual", 7), runners_online_avg_same_hour_last_6_weeks: num("runnersUsual", 7) },
     weatherData: { current_weather: $("weather").value, temperature: num("temp", 65) },
     orderDetails: { total_items: num("items", 3), prep_time_estimate: num("prep", 5), is_late_night: $("late").checked, ...t }
+  };
+}
+// What the agent sees of demand and supply (same as agentMarket in aiPricing.js).
+function agentMarket(input) {
+  const od = input.orderData || {}, rd = input.runnerData || {};
+  const ordersAvg = od.orders_same_hour_avg_last_6_weeks !== undefined ? od.orders_same_hour_avg_last_6_weeks : od.orders_past_hour_same_day_last_week;
+  const runnersAvg = rd.runners_online_avg_same_hour_last_6_weeks !== undefined ? rd.runners_online_avg_same_hour_last_6_weeks : rd.runners_online_avg_same_time_last_week;
+  const vs = (now, avg) => (Number(avg) > 0 && Number.isFinite(Number(now)) ? Math.round((Number(now) / Number(avg)) * 100) / 100 : null);
+  return {
+    order_data: {
+      orders_past_hour: od.orders_past_hour ?? null,
+      orders_same_hour_avg_last_6_weeks: ordersAvg ?? null,
+      orders_vs_6_week_avg: vs(od.orders_past_hour, ordersAvg),
+      current_unclaimed_orders: od.current_unclaimed_orders ?? null,
+      avg_claim_time_past_hour_minutes: od.avg_claim_time_past_hour_minutes ?? null
+    },
+    runner_data: {
+      runners_online_now: rd.runners_online_now ?? null,
+      runners_online_avg_same_hour_last_6_weeks: runnersAvg ?? null,
+      runners_vs_6_week_avg: vs(rd.runners_online_now, runnersAvg)
+    }
   };
 }
 const minFeeFor = (hours) => Math.ceil(((hours * 10) / 0.75) * 100) / 100;
@@ -306,7 +338,7 @@ async function askAgent(sample, input) {
   const { extra_difficulty, ...rest } = input.orderDetails;
   const details = extra_difficulty ? { ...rest, cabrini_shuttle_crossing: true } : rest;
   const payload = {
-    order_data: input.orderData, runner_data: input.runnerData, weather: input.weatherData, order_details: details,
+    ...agentMarket(input), weather: input.weatherData, order_details: details,
     runner_time: { total_time_minutes: Math.round(f.minutes), total_time_hours: Math.round(f.hours * 1000) / 1000 },
     lowest_fee_for_10_per_hour: minFeeFor(f.hours)
   };

@@ -19,6 +19,8 @@ Open it while signed in to claude.ai, set up an order and the campus conditions,
    - The runner gets 75% and NovaDash 25%; the agent sets only the fee.
    - The runner must earn at least $10/hour for the order's time.
 
+   Its main job is balancing supply and demand so NovaDash gets a steady flow of orders and income. It judges busy and quiet against the **average for the same hour over the last 6 weeks** (not just last week, so one odd week doesn't throw it off): it raises the fee firmly when orders are well above that average, runners are well below it, or orders are piling up unclaimed, and lowers it, down toward the $10/hour minimum, when orders are well below average and runners are plentiful. In the app, server.js supplies the 6-week order average; runner presence isn't logged historically yet, so the runner average is missing there and the agent leans on the unclaimed-order backlog and claim times instead.
+
    It is also told that trips to or from Cabrini are an inconvenience worth a bit extra, and that weather (rain, snow and cold) should raise the fee by a good amount, with the amounts left to it. Everything else is its call: which conditions matter, which don't, and by how much. It returns the fee, a short reason, and every factor it weighed with how much that factor moved the fee (for example, "Temperature, 18°F, +8%, a long cold walk").
 3. **Checks**: if the agent's fee would pay the runner under $10/hour, or its reply can't be read, or it doesn't answer, the formula's price is used instead.
 
