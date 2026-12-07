@@ -15,12 +15,14 @@ Open it while signed in to claude.ai, set up an order and the campus conditions,
    - Minimum price = runner pay at $10/hour ÷ 0.75, rounded up to $0.25.
    - Surge, starting at 1.00: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +8%, snow/storm/ice +12%, late night +10%; kept between 0.75 and 1.75. Order size and complexity don't change it.
    - Price = minimum × surge × 1.25, rounded to $0.25, between $2.50 and $12.00.
-2. **Agent** ([../aiPricing.js](../aiPricing.js)) gets the same conditions plus the formula's price and reasoning, and recommends a fee. Its instructions:
-   - The runner gets 75% and NovaDash 25%; the agent sets only the price.
-   - The runner must earn at least $10/hour; the fee stays between $2.50 and $12.00, rounded to $0.25.
-   - Order difficulty has no weight, and runner supply counts half as much as demand, weather and time of day.
-   - Within those rules it uses judgment on how conditions combine, using the formula's price as a starting point, not an answer key.
-3. **Checks**: a fee outside the bounds is pulled back in and rounded. If the agent's fee would pay the runner under $10/hour, or its reply can't be read, or it doesn't answer, the formula's price is used instead.
+2. **Agent** ([../aiPricing.js](../aiPricing.js)) decides its own fee from the same conditions, plus the temperature, the order's size and the runner's estimated time. It is **not** shown the formula's price, so the two are independent and can be compared. Only two things are fixed:
+   - The runner gets 75% and NovaDash 25%; the agent sets only the fee.
+   - The runner must earn at least $10/hour for the order's time.
+
+   Everything else is its call: which conditions matter, which don't, and by how much. It returns the fee, a short reason, and every factor it weighed with how much that factor moved the fee (for example, "Temperature, 18°F, +8%, a long cold walk").
+3. **Checks**: if the agent's fee would pay the runner under $10/hour, or its reply can't be read, or it doesn't answer, the formula's price is used instead.
+
+The page's **Does the cold change the fee?** button asks the agent about the same order at 65°F and at a cold temperature. The formula ignores temperature, so any difference is the agent's own decision.
 
 ## Compare the formula and the agent
 

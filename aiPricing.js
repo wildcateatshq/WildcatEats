@@ -1,40 +1,36 @@
-// A genuine LLM reasoning layer on top of the deterministic pricing engine
-// (pricing.js). Given the same real inputs the formula uses, plus the
-// formula's own reference price, asks Claude to actually weigh the
-// conditions and recommend a price — not just evaluate fixed arithmetic.
+// An AI pricing agent that decides a delivery fee on its own judgment.
 //
-// The formula's hard business rules still apply as constraints the model
-// must respect (the 75/25 split, the $10/hour wage floor, the $2.50-$12
-// bounds) — this isn't the model inventing pricing policy from scratch,
-// it's the model exercising judgment within policy that's already been
-// decided. And it always has a safe fallback: no API key configured, a
-// network failure, an unparseable response, or a price that would violate
-// the wage floor all fall back to the deterministic price. `ai_used` in
-// the result says which one actually happened.
+// It gets the same real conditions the formula (pricing.js) uses, plus the
+// temperature, the order's size and the runner's estimated time, but NOT the
+// formula's price: the formula is a separate, fixed-math comparison. Only two
+// things are fixed for the agent: the runner gets 75% of the fee, and the
+// runner must earn at least $10/hour for the order's time. Everything else
+// (which conditions matter, and how much) is the agent's call, and it reports
+// each factor it weighed and how much that moved the fee.
+//
+// Safe fallback: no API key, a network failure, an unreadable reply, or a fee
+// that would pay the runner under $10/hour all fall back to the formula's
+// price. `ai_used` in the result says which one happened.
+//
+// pricing-agent/agent-page.html runs the same instructions in a browser page.
 const pricing = require("./pricing");
 
 const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
 const MODEL = process.env.PRICING_AI_MODEL || "claude-haiku-4-5-20251001";
 
-const SYSTEM_PROMPT = `You are NovaDash's delivery pricing agent for Villanova University's student-run food delivery platform.
+const SYSTEM_PROMPT = `You are NovaDash's delivery pricing agent. NovaDash is a student-run food delivery service at Villanova University: students order from campus stores, and other students ("runners") pick the food up and walk it to their hall.
 
-You recommend a delivery fee for a single order. You're given real-time signals (recent order volume vs the same hour last week, runners currently online vs usual, live weather, whether it's currently late night, and the order's estimated travel time) plus a reference price already computed from fixed business rules.
+Recommend the delivery fee for one order. You're given what's happening right now: orders in the past hour vs the same hour last week, runners online vs usual, the weather and temperature, whether it's late night, the route and how long the runner should take, and the size of the order.
 
-Rules you must respect, not reconsider:
-- The runner always gets exactly 75% of whatever price you choose, the platform 25%. You are not setting that split, only the price.
-- The runner must earn at least $10/hour for the order's estimated total time (walking + prep wait, given to you as total_time_hours). Never recommend a price whose 75% runner share, divided by total_time_hours, comes out under $10/hour.
-- Absolute bounds: never below $2.50, never above $12.00.
-- Round to the nearest $0.25.
+Two things are fixed:
+- The runner gets 75% of the fee and NovaDash keeps 25%. You set only the fee.
+- The runner must earn at least $10 an hour for the time this order takes (total_time_hours). A fee whose 75% share comes out under $10 an hour won't be used. lowest_fee_for_10_per_hour is that minimum.
 
-How much each factor counts:
-- Order difficulty (how many items, how complicated the order is) has no weight. Never raise or lower the price for it.
-- Runner supply (runners online vs usual) counts half as much as demand, weather, and time of day.
-- Travel time matters only through the $10/hour minimum above.
-
-Within those constraints, use real judgment — weigh demand, weather, time of day, and (at half weight) runner supply together the way a thoughtful human dispatcher would, including combinations that don't reduce to simply adding factors up (e.g. high demand late at night is a different situation than high demand at lunch). The reference price is a starting point, not an answer key — you can match it, adjust it up or down within the rules above, or reason through it independently.
+Everything else is your call. Decide which conditions matter for this order, which don't, and by how much. A good fee gets a runner to take the order soon, pays them fairly for what the trip involves, and is something a student will pay.
 
 Respond with ONLY a JSON object, no other text, no markdown fences:
-{"price": <number>, "reasoning": "<1-2 plain-language sentences on what actually drove THIS price, no jargon>"}`;
+{"price": <fee in dollars>, "factors": [{"factor": "<short name>", "reading": "<what you saw>", "effect_percent": <how much this moved your fee vs the same order on an ordinary afternoon, e.g. 6 or -3 or 0>, "why": "<one short sentence>"}], "reasoning": "<1-2 plain-language sentences on what drove this fee>"}
+List every condition you looked at, including any you decided don't matter (effect_percent 0).`;
 
 function extractJson(text) {
   const match = String(text || "").match(/\{[\s\S]*\}/);
@@ -42,32 +38,30 @@ function extractJson(text) {
   return JSON.parse(match[0]);
 }
 
-function withoutDifficulty(orderDetails) {
-  const { total_items, order_complexity, items, extra_difficulty, ...rest } = orderDetails;
-  return rest;
+// Lowest fee whose 75% share pays $10/hour for this many hours, rounded up to the cent.
+function lowestFairFee(totalTimeHours) {
+  return Math.ceil(((totalTimeHours * 10) / 0.75) * 100) / 100;
 }
 
 async function recommendPriceWithAI(input) {
-  const deterministic = pricing.recommendPrice(input);
+  const formula = pricing.recommendPrice(input);
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    return { ...deterministic, ai_used: false, ai_error: "ANTHROPIC_API_KEY isn't set — used the deterministic price." };
+    return { ...formula, ai_used: false, ai_error: "ANTHROPIC_API_KEY isn't set — used the formula's price." };
   }
 
   try {
+    const { extra_difficulty, ...orderDetails } = input.orderDetails || {};
     const userPayload = {
       order_data: input.orderData || {},
       runner_data: input.runnerData || {},
       weather: input.weatherData || {},
-      // Order difficulty carries no weight, so the agent isn't shown it.
-      order_details: withoutDifficulty(input.orderDetails || {}),
-      reference: {
-        price: deterministic.recommended_price,
-        runner_hourly_equivalent: deterministic.runner_hourly_equivalent,
-        total_time_minutes: deterministic.total_time_estimate_minutes,
-        total_time_hours: deterministic.total_time_hours,
-        reasoning: deterministic.reasoning
-      }
+      order_details: orderDetails,
+      runner_time: {
+        total_time_minutes: formula.total_time_estimate_minutes,
+        total_time_hours: Math.round(formula.total_time_hours * 1000) / 1000
+      },
+      lowest_fee_for_10_per_hour: lowestFairFee(formula.total_time_hours)
     };
 
     const response = await fetch(ANTHROPIC_API_URL, {
@@ -79,11 +73,11 @@ async function recommendPriceWithAI(input) {
       },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 300,
+        max_tokens: 1000,
         system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: JSON.stringify(userPayload) }]
+        messages: [{ role: "user", content: `Here is the order:\n${JSON.stringify(userPayload)}` }]
       }),
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(20000)
     });
 
     if (!response.ok) {
@@ -92,38 +86,38 @@ async function recommendPriceWithAI(input) {
     }
 
     const data = await response.json();
-    const text = data?.content?.[0]?.text || "";
-    const parsed = extractJson(text);
+    const parsed = extractJson(data?.content?.[0]?.text || "");
 
     const rawPrice = Number(parsed.price);
     const reasoning = String(parsed.reasoning || "").trim().slice(0, 500);
-    if (!Number.isFinite(rawPrice)) throw new Error("Model returned a non-numeric price");
+    const factors = Array.isArray(parsed.factors) ? parsed.factors.slice(0, 12) : [];
+    if (!Number.isFinite(rawPrice) || rawPrice <= 0 || rawPrice > 100) throw new Error("Model returned an unusable price");
     if (!reasoning) throw new Error("Model returned no reasoning");
 
-    const clamped = Math.min(Math.max(rawPrice, pricing.PRICE_FLOOR), pricing.PRICE_CEILING);
-    const roundedPrice = Math.round(clamped / 0.25) * 0.25;
-    const split = pricing.deriveSplit(roundedPrice, deterministic.total_time_hours);
-
+    const price = Math.round(rawPrice * 100) / 100;
+    const split = pricing.deriveSplit(price, formula.total_time_hours);
     if (split.below_target_hourly) {
       return {
-        ...deterministic,
+        ...formula,
         ai_used: false,
-        ai_error: `Model recommended ${pricing.money(roundedPrice)}, which would pay the runner under $10/hour — used the deterministic price instead.`
+        ai_error: `Model recommended ${pricing.money(price)}, which would pay the runner under $10/hour — used the formula's price instead.`
       };
     }
 
     return {
-      ...deterministic,
-      recommended_price: pricing.money(roundedPrice),
+      ...formula,
+      formula_price: formula.recommended_price,
+      recommended_price: pricing.money(price),
       runner_payout: pricing.money(split.runner_payout),
       platform_fee: pricing.money(split.platform_fee),
       runner_hourly_equivalent: `$${split.runner_hourly_equivalent.toFixed(2)}/hour`,
       below_target_hourly: split.below_target_hourly,
       reasoning,
+      factors,
       ai_used: true
     };
   } catch (err) {
-    return { ...deterministic, ai_used: false, ai_error: err.message };
+    return { ...formula, ai_used: false, ai_error: err.message };
   }
 }
 
