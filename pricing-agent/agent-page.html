@@ -48,12 +48,16 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 .ask { width: 100%; padding: 12px 16px; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font: 600 16px var(--display); cursor: pointer; }
 .ask:disabled { opacity: .6; cursor: progress; }
 .trip { font: 500 13px var(--mono); color: var(--muted); margin: 0 0 14px; }
-.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
 .side { padding: 12px 14px; border-radius: 10px; background: var(--soft); }
 .side .lbl { font-size: 13px; color: var(--muted); }
 .price { font: 700 44px/1.05 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .price.waiting { color: var(--muted); }
-.side.formula .price { font-size: 32px; color: var(--muted); }
+.side.charged { background: var(--accent); color: var(--accent-ink); }
+.side.charged .lbl { color: var(--accent-ink); opacity: .85; }
+.side.charged .price.waiting { color: var(--accent-ink); opacity: .6; }
+.side.agent .price, .side.formula .price { font-size: 32px; }
+.side.formula .price { color: var(--muted); }
 .status { font-size: 14px; color: var(--muted); margin: 10px 0 0; min-height: 1.5em; }
 .status.warn { color: var(--amber); }
 .reason { margin: 12px 0 0; }
@@ -136,7 +140,8 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
       <h2>Delivery fee</h2>
       <p class="trip" id="trip"></p>
       <div class="duo">
-        <div class="side"><span class="lbl">Agent</span><div class="price waiting" id="price">—</div></div>
+        <div class="side charged"><span class="lbl">Fee charged</span><div class="price waiting" id="charged">—</div></div>
+        <div class="side agent"><span class="lbl">Agent</span><div class="price waiting" id="price">—</div></div>
         <div class="side formula"><span class="lbl">Formula</span><div class="price" id="formulaPrice">—</div></div>
       </div>
       <p class="status" id="status">Press "Ask the agent" to get its fee.</p>
@@ -150,7 +155,7 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
 
       <div class="block">
         <dl>
-          <dt>Runner gets (75% of the agent's fee)</dt><dd id="runner">—</dd>
+          <dt>Runner gets (75% of the fee charged)</dt><dd id="runner">—</dd>
           <dt>Runner's hourly rate</dt><dd id="hourly">—</dd>
           <dt>NovaDash keeps (25%)</dt><dd id="platform">—</dd>
           <dt>Runner's estimated time</dt><dd id="minutes">—</dd>
@@ -169,6 +174,7 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
           <li>Weather matters a lot: rain, snow and cold should each raise the fee by a good amount, more the worse it gets.</li>
           <li>Everything else is its call: which conditions matter, which don't, and by how much. It is not shown the formula's price.</li>
           <li>If its fee would pay the runner under $10 an hour, or its answer can't be read, the page doesn't use it.</li>
+          <li>If its fee is 33% or more above or below the formula's, the fee charged is the average of the two. The agent isn't told this rule.</li>
         </ul>
       </details>
       <details>
@@ -331,6 +337,16 @@ function agentMarket(input) {
   };
 }
 const minFeeFor = (hours) => Math.ceil(((hours * 10) / 0.75) * 100) / 100;
+const lowestFairFee = minFeeFor;
+const BLEND_GAP = 0.33;
+// The fee charged: the agent's, or the average of the agent's and the
+// formula's when they're 33% or more apart (measured against the formula's).
+function blendWithFormula(agentPrice, formulaPrice, totalTimeHours) {
+  const gap = formulaPrice > 0 ? Math.abs(agentPrice - formulaPrice) / formulaPrice : 0;
+  if (gap < BLEND_GAP) return { charged: agentPrice, gap, blended: false };
+  const average = Math.round(((agentPrice + formulaPrice) / 2) * 100) / 100;
+  return { charged: Math.max(average, lowestFairFee(totalTimeHours)), gap, blended: true };
+}
 
 // Asks the agent about one order. Resolves {price, factors, reasoning} or {error}.
 async function askAgent(sample, input) {
@@ -371,6 +387,7 @@ function showFormula() {
   const input = buildInput();
   current = input && { input, f: formula(input, FORMULA_WEIGHTS) };
   $("price").textContent = "—"; $("price").classList.add("waiting");
+  $("charged").textContent = "—"; $("charged").classList.add("waiting");
   $("reason").textContent = ""; $("factorsBlock").hidden = true;
   for (const id of ["runner", "hourly", "platform"]) $(id).textContent = "—";
   if (!current) { $("trip").textContent = "Can't work out the distance for that route."; $("formulaPrice").textContent = "—"; return; }
@@ -389,15 +406,19 @@ function effectCell(v) {
 }
 function showAgent(r) {
   if (r.error) { $("status").className = "status warn"; $("status").textContent = r.error; return; }
-  const s = split(r.price, r.hours);
+  const b = blendWithFormula(r.price, current.f.price, r.hours);
+  const s = split(b.charged, r.hours);
   $("price").textContent = money(r.price); $("price").classList.remove("waiting");
+  $("charged").textContent = money(b.charged); $("charged").classList.remove("waiting");
   $("reason").textContent = r.reasoning;
   $("runner").textContent = money(s.runner);
   $("hourly").textContent = `$${s.hourly.toFixed(2)}/hr`;
   $("platform").textContent = money(s.platform);
-  const diff = round2(r.price - current.f.price);
+  const diff = round2(r.price - current.f.price), pct = Math.floor(b.gap * 100);
   $("status").className = "status";
-  $("status").textContent = diff === 0 ? "Same fee as the formula." : `${diff > 0 ? "+" : "−"}${money(Math.abs(diff))} vs the formula.`;
+  $("status").textContent = b.blended
+    ? `The agent's fee is ${pct}% ${diff > 0 ? "above" : "below"} the formula's, so the fee charged is the average of the two.`
+    : diff === 0 ? "The agent matches the formula, so that's the fee charged." : `The agent is ${diff > 0 ? "+" : "−"}${money(Math.abs(diff))} (${pct}%) vs the formula, under 33%, so the agent's fee is charged.`;
   $("factors").innerHTML = r.factors.map((x) => `<tr><td>${esc(x && x.factor)}</td><td>${esc(x && x.reading)}</td>${effectCell(x && x.effect_percent)}<td>${esc(x && x.why)}</td></tr>`).join("");
   $("factorsBlock").hidden = r.factors.length === 0;
 }

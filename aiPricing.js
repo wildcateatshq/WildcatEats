@@ -12,8 +12,14 @@
 // that would pay the runner under $10/hour all fall back to the formula's
 // price. `ai_used` in the result says which one happened.
 //
+// Blend rule: if the agent's fee is 33% or more above or below the formula's,
+// the fee charged is the average of the two (never below the $10/hour
+// minimum). The agent isn't told about this; it's applied to its answer.
+//
 // pricing-agent/agent-page.html runs the same instructions in a browser page.
 const pricing = require("./pricing");
+
+const BLEND_GAP = 0.33;
 
 const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
 const MODEL = process.env.PRICING_AI_MODEL || "claude-haiku-4-5-20251001";
@@ -77,6 +83,15 @@ function lowestFairFee(totalTimeHours) {
   return Math.ceil(((totalTimeHours * 10) / 0.75) * 100) / 100;
 }
 
+// The fee charged: the agent's, or the average of the agent's and the
+// formula's when they're 33% or more apart (measured against the formula's).
+function blendWithFormula(agentPrice, formulaPrice, totalTimeHours) {
+  const gap = formulaPrice > 0 ? Math.abs(agentPrice - formulaPrice) / formulaPrice : 0;
+  if (gap < BLEND_GAP) return { charged: agentPrice, gap, blended: false };
+  const average = Math.round(((agentPrice + formulaPrice) / 2) * 100) / 100;
+  return { charged: Math.max(average, lowestFairFee(totalTimeHours)), gap, blended: true };
+}
+
 async function recommendPriceWithAI(input) {
   const formula = pricing.recommendPrice(input);
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -129,8 +144,7 @@ async function recommendPriceWithAI(input) {
     if (!reasoning) throw new Error("Model returned no reasoning");
 
     const price = Math.round(rawPrice * 100) / 100;
-    const split = pricing.deriveSplit(price, formula.total_time_hours);
-    if (split.below_target_hourly) {
+    if (pricing.deriveSplit(price, formula.total_time_hours).below_target_hourly) {
       return {
         ...formula,
         ai_used: false,
@@ -138,10 +152,16 @@ async function recommendPriceWithAI(input) {
       };
     }
 
+    const { charged, gap, blended } = blendWithFormula(price, Number(formula.recommended_price.replace("$", "")), formula.total_time_hours);
+    const split = pricing.deriveSplit(charged, formula.total_time_hours);
+
     return {
       ...formula,
       formula_price: formula.recommended_price,
-      recommended_price: pricing.money(price),
+      agent_price: pricing.money(price),
+      price_gap_percent: Math.floor(gap * 100),
+      blended,
+      recommended_price: pricing.money(charged),
       runner_payout: pricing.money(split.runner_payout),
       platform_fee: pricing.money(split.platform_fee),
       runner_hourly_equivalent: `$${split.runner_hourly_equivalent.toFixed(2)}/hour`,

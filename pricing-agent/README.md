@@ -23,6 +23,7 @@ Open it while signed in to claude.ai, set up an order and the campus conditions,
 
    It is also told that trips to or from Cabrini are an inconvenience worth a bit extra, and that weather (rain, snow and cold) should raise the fee by a good amount, with the amounts left to it. Everything else is its call: which conditions matter, which don't, and by how much. It returns the fee, a short reason, and every factor it weighed with how much that factor moved the fee (for example, "Temperature, 18°F, +8%, a long cold walk").
 3. **Checks**: if the agent's fee would pay the runner under $10/hour, or its reply can't be read, or it doesn't answer, the formula's price is used instead.
+4. **Blend rule**: if the agent's fee is 33% or more above or below the formula's, the fee charged is the average of the two (never below the $10/hour minimum). Otherwise the agent's fee is charged. The agent isn't told this rule; it's applied to its answer.
 
 ## Compare the formula and the agent
 
