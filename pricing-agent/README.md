@@ -13,7 +13,7 @@ Open it while signed in to claude.ai, set up an order and the campus conditions,
 1. **Formula** ([../pricing.js](../pricing.js)) works out a starting price:
    - Runner time = walk to the store and to the hall (12 min per mile each way) + prep wait + 20 min for a Cabrini shuttle crossing.
    - Minimum price = runner pay at $10/hour ÷ 0.75, rounded up to $0.25.
-   - Surge, starting at 1.00: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +15%, snow/storm/ice +25%, at or below freezing +10% (15°F or colder +20%), late night +10%, Cabrini shuttle crossing +10%; kept between 0.75 and 1.75. Order size and complexity don't change it.
+   - Surge, starting at 1.00: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +8%, snow/storm/ice +12%, late night +10%; kept between 0.75 and 1.75. Temperature, order size and complexity don't change it.
    - Price = minimum × surge × 1.25, rounded to $0.25, between $2.50 and $12.00.
 2. **Agent** ([../aiPricing.js](../aiPricing.js)) decides its own fee from the same conditions, plus the temperature, the order's size and the runner's estimated time. It is **not** shown the formula's price, so the two are independent and can be compared. Only two things are fixed:
    - The runner gets 75% and NovaDash 25%; the agent sets only the fee.

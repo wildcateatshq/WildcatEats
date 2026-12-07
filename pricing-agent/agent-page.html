@@ -173,7 +173,7 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
         <ul>
           <li>Runner time: 12 minutes per mile each way, plus prep wait, plus 20 minutes for a Cabrini shuttle crossing.</li>
           <li>Minimum price: $10 an hour of runner pay ÷ 0.75, rounded up to $0.25.</li>
-          <li>Surge: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +15%, snow +25%, freezing +10% (15°F or colder +20%), late night +10%, Cabrini shuttle crossing +10%. Order size doesn't count.</li>
+          <li>Surge: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +8%, snow +12%, late night +10%. Temperature and order size don't count.</li>
           <li>Price: minimum × surge × 1.25, rounded to $0.25, between $2.50 and $12.00.</li>
         </ul>
       </details>
@@ -225,13 +225,10 @@ function formula(input, opts = {}) {
   const cx = items <= 2 ? "simple" : items <= 6 ? "standard" : "complex";
   const cxAdj = cx === "simple" ? -0.05 : cx === "complex" ? 0.12 : 0;
   const wl = (w || "clear").toLowerCase();
-  const wAdj = /snow|severe|storm|ice/.test(wl) ? 0.25 : wl.includes("rain") ? 0.15 : 0;
-  const temp = input.weatherData.temperature, tn = Number(temp);
-  const coldAdj = temp == null || temp === "" || !Number.isFinite(tn) ? 0 : tn <= 15 ? 0.2 : tn <= 32 ? 0.1 : 0;
+  const wAdj = /snow|severe|storm|ice/.test(wl) ? 0.12 : wl.includes("rain") ? 0.08 : 0;
   const late = Boolean(d.is_late_night);
   const sW = opts.supplyWeight ?? 1, cW = opts.difficultyWeight ?? 1;
-  const cabrini = (Number(d.extra_difficulty) || 0) > 0;
-  let surge = 1.0 + demand[1] / 100 + (supply[1] / 100) * sW + (wAdj + coldAdj) + cxAdj * cW + (late ? 0.1 : 0) + (cabrini ? 0.1 : 0);
+  let surge = 1.0 + demand[1] / 100 + (supply[1] / 100) * sW + wAdj + cxAdj * cW + (late ? 0.1 : 0);
   surge = Math.min(Math.max(surge, 0.75), 1.75);
   const dist = d.distance_miles;
   const distAdj = dist == null ? 0 : dist < 0.25 ? -0.08 : dist <= 0.5 ? 0 : dist <= 0.75 ? 0.1 : 0.18;
@@ -246,7 +243,6 @@ function formula(input, opts = {}) {
   if (supply[0] === "TIGHT") c.push(`only ${r.runners_online_now} runners online (down from ${r.runners_online_avg_same_time_last_week} normally)`);
   if (supply[0] === "LOOSE") c.push(`${r.runners_online_now} runners online (more than the usual ${r.runners_online_avg_same_time_last_week})`);
   if (wAdj > 0) c.push(`${wl} conditions`);
-  if (coldAdj > 0) c.push(`freezing temperatures (${temp}°F)`);
   if (cW && cx === "complex") c.push("a complex, multi-item order"); else if (cW && cx === "simple") c.push("a simple, quick order");
   if (late) c.push("it being late night, when fewer runners are usually online");
   if (distAdj > 0) c.push("a longer walk than usual"); else if (distAdj < 0) c.push("a very short walk");
