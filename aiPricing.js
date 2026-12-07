@@ -26,6 +26,8 @@ Two things are fixed:
 - The runner gets 75% of the fee and NovaDash keeps 25%. You set only the fee.
 - The runner must earn at least $10 an hour for the time this order takes (total_time_hours). A fee whose 75% share comes out under $10 an hour won't be used. lowest_fee_for_10_per_hour is that minimum.
 
+Trips to or from the Cabrini campus mean waiting for and riding the shuttle, so charge a bit extra for that inconvenience; how much is up to you.
+
 Everything else is your call. Decide which conditions matter for this order, which don't, and by how much. A good fee gets a runner to take the order soon, pays them fairly for what the trip involves, and is something a student will pay.
 
 Respond with ONLY a JSON object, no other text, no markdown fences:
@@ -51,7 +53,8 @@ async function recommendPriceWithAI(input) {
   }
 
   try {
-    const { extra_difficulty, ...orderDetails } = input.orderDetails || {};
+    const { extra_difficulty, ...rest } = input.orderDetails || {};
+    const orderDetails = extra_difficulty ? { ...rest, cabrini_shuttle_crossing: true } : rest;
     const userPayload = {
       order_data: input.orderData || {},
       runner_data: input.runnerData || {},

@@ -30,6 +30,9 @@ const PRICE_MULTIPLIER = 1.25;
 const SURGE_MIN = 0.75;
 const SURGE_MAX = 1.75;
 const LATE_NIGHT_SURGE = 0.1; // fewer runners tend to be online late
+// A trip to or from Cabrini means waiting for and riding the shuttle: a
+// small boost for the hassle, on top of the extra time already counted.
+const CABRINI_SURGE = 0.1;
 
 // How much two conditions count toward surge, relative to their base
 // adjustments: runner supply counts half as much (+2% tight / -1.5% loose),
@@ -139,9 +142,10 @@ function calculateSurge({ demand, supply, difficulty, isLateNight }) {
   const weather_surge = difficulty.weather_adj;
   const complexity_surge = difficulty.complexity_adj * DIFFICULTY_WEIGHT;
   const time_of_day_surge = isLateNight ? LATE_NIGHT_SURGE : 0;
-  let surge_multiplier = 1.0 + demand_surge + supply_surge + weather_surge + complexity_surge + time_of_day_surge;
+  const cabrini_surge = difficulty.extra_adj > 0 ? CABRINI_SURGE : 0;
+  let surge_multiplier = 1.0 + demand_surge + supply_surge + weather_surge + complexity_surge + time_of_day_surge + cabrini_surge;
   surge_multiplier = Math.min(Math.max(surge_multiplier, SURGE_MIN), SURGE_MAX);
-  return { surge_multiplier, demand_surge, supply_surge, weather_surge, complexity_surge, time_of_day_surge };
+  return { surge_multiplier, demand_surge, supply_surge, weather_surge, complexity_surge, time_of_day_surge, cabrini_surge };
 }
 
 // extra_travel_minutes covers travel time that isn't distance-based — the
@@ -256,6 +260,9 @@ function buildAdjustedFactors({ demand, supply, surge, isLateNight }) {
   }
   if (isLateNight) {
     factors.push(`Late night: +${round2(LATE_NIGHT_SURGE * 100)}% to price`);
+  }
+  if (surge.cabrini_surge !== 0) {
+    factors.push(`Cabrini shuttle crossing: +${round2(surge.cabrini_surge * 100)}% to price`);
   }
   factors.push(`Runner payout stays a fixed ${RUNNER_PAYOUT_PCT}% of whatever the final price is (platform ${100 - RUNNER_PAYOUT_PCT}%).`);
   return factors;

@@ -174,6 +174,7 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
         <ul>
           <li>The runner gets 75% of the fee and NovaDash keeps 25%.</li>
           <li>The runner must earn at least $10 an hour for the time the order takes.</li>
+          <li>Trips to or from Cabrini are an inconvenience, so it should charge a bit extra for them; how much is up to it.</li>
           <li>Everything else is its call: which conditions matter, which don't, and by how much. It is not shown the formula's price.</li>
           <li>If its fee would pay the runner under $10 an hour, or its answer can't be read, the page doesn't use it.</li>
         </ul>
@@ -183,7 +184,7 @@ details ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); display:
         <ul>
           <li>Runner time: 12 minutes per mile each way, plus prep wait, plus 20 minutes for a Cabrini shuttle crossing.</li>
           <li>Minimum price: $10 an hour of runner pay ÷ 0.75, rounded up to $0.25.</li>
-          <li>Surge: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +8%, snow +12%, late night +10%. Temperature and order size don't count.</li>
+          <li>Surge: busy +8%, quiet −7%, few runners +2%, many runners −1.5%, rain +8%, snow +12%, late night +10%, Cabrini shuttle crossing +10%. Temperature and order size don't count.</li>
           <li>Price: minimum × surge × 1.25, rounded to $0.25, between $2.50 and $12.00.</li>
         </ul>
       </details>
@@ -238,7 +239,8 @@ function formula(input, opts = {}) {
   const wAdj = /snow|severe|storm|ice/.test(wl) ? 0.12 : wl.includes("rain") ? 0.08 : 0;
   const late = Boolean(d.is_late_night);
   const sW = opts.supplyWeight ?? 1, cW = opts.difficultyWeight ?? 1;
-  let surge = 1 + demand[1] / 100 + sW * supply[1] / 100 + wAdj + cW * cxAdj + (late ? 0.1 : 0);
+  const cabrini = (Number(d.extra_difficulty) || 0) > 0;
+  let surge = 1 + demand[1] / 100 + sW * supply[1] / 100 + wAdj + cW * cxAdj + (late ? 0.1 : 0) + (cabrini ? 0.1 : 0);
   surge = Math.min(Math.max(surge, 0.75), 1.75);
   const dist = d.distance_miles;
   const distAdj = dist == null ? 0 : dist < 0.25 ? -0.08 : dist <= 0.5 ? 0 : dist <= 0.75 ? 0.1 : 0.18;
@@ -271,6 +273,8 @@ Recommend the delivery fee for one order. You're given what's happening right no
 Two things are fixed:
 - The runner gets 75% of the fee and NovaDash keeps 25%. You set only the fee.
 - The runner must earn at least $10 an hour for the time this order takes (total_time_hours). A fee whose 75% share comes out under $10 an hour won't be used. lowest_fee_for_10_per_hour is that minimum.
+
+Trips to or from the Cabrini campus mean waiting for and riding the shuttle, so charge a bit extra for that inconvenience; how much is up to you.
 
 Everything else is your call. Decide which conditions matter for this order, which don't, and by how much. A good fee gets a runner to take the order soon, pays them fairly for what the trip involves, and is something a student will pay.
 
@@ -311,7 +315,8 @@ function coldTemp() { const t = num("temp", 65); return t < 50 ? t : 20; }
 // Asks the agent about one order. Resolves {price, factors, reasoning} or {error}.
 async function askAgent(sample, input) {
   const f = formula(input, FORMULA_WEIGHTS);
-  const { extra_difficulty, ...details } = input.orderDetails;
+  const { extra_difficulty, ...rest } = input.orderDetails;
+  const details = extra_difficulty ? { ...rest, cabrini_shuttle_crossing: true } : rest;
   const payload = {
     order_data: input.orderData, runner_data: input.runnerData, weather: input.weatherData, order_details: details,
     runner_time: { total_time_minutes: Math.round(f.minutes), total_time_hours: Math.round(f.hours * 1000) / 1000 },
