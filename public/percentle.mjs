@@ -1948,7 +1948,7 @@ async function loadArchive() {
     const response = await fetch(`${PUZZLES_URL}/archive`);
     if (!response.ok) throw new Error(`Archive request failed (${response.status}).`);
     const { puzzles } = await response.json();
-    list.innerHTML = puzzles.map(puzzle => `<button class="archive-chip" data-archive="${escapeAttr(puzzle.date)}">${puzzle.date} · #${puzzle.number}</button>`).join("") ||
+    list.innerHTML = puzzles.map(puzzle => `<button class="archive-chip" data-archive="${escapeAttr(puzzle.date)}" aria-label="${escapeAttr(longDate(puzzle.date))}, puzzle #${Number(puzzle.number)}"><span class="archive-day">${escapeAttr(new Date(`${puzzle.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }))}</span><span class="archive-num">#${Number(puzzle.number)}</span></button>`).join("") ||
       "<span class='hist-empty'>No earlier puzzles yet. Check back tomorrow.</span>";
   } catch (error) {
     console.error("Could not load the Percentle archive.", error);
