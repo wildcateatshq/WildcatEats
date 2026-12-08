@@ -152,7 +152,7 @@ body.starting .start-screen{display:block}
 body.starting .intro,body.starting #gameCard,body.starting #recap{display:none}
 .start-mark{display:inline-grid;place-items:center;width:68px;height:68px;border-radius:12px;background:var(--charge);color:var(--charge-ink);box-shadow:0 0 22px var(--charge),0 0 54px var(--charge-glow)}
 .start-title{font:700 clamp(46px,13vw,72px)/1 var(--display);margin:20px 0 12px;letter-spacing:4px;text-transform:uppercase;text-shadow:0 0 28px var(--charge-glow)}
-.start-goal{color:var(--muted);font-size:15px;line-height:1.5;margin:0 auto 26px;max-width:340px}
+.start-goal{color:var(--muted);font-size:15px;line-height:1.5;margin:0 auto 26px;white-space:nowrap}
 .start-rules{text-align:left;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--charge);border-radius:6px;padding:18px 20px 12px 18px;margin:0 0 22px;font-size:14px;line-height:1.5}
 .start-button{font-size:17px;padding:18px;box-shadow:0 0 18px var(--charge),0 6px 48px var(--charge-glow)}
 .start-button:hover{box-shadow:0 0 24px var(--charge),0 6px 56px var(--charge-glow)}
