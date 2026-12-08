@@ -135,7 +135,7 @@ main{padding:47px 0 34px}
 .source-note{background:color-mix(in srgb,var(--paper) 62%,transparent);backdrop-filter:blur(2px);padding:12px 14px;border-radius:4px;border-left:3px solid var(--charge);color:var(--muted);font-size:11px;line-height:1.55}
 .source-note a{color:var(--green);font-weight:700;text-underline-offset:2px}
 .next-button{margin-top:17px}
-.archive-list{display:flex;gap:7px;flex-wrap:wrap}.archive-chip{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:8px 12px;font:10px var(--mono);cursor:pointer}.archive-chip:hover{border-color:var(--charge);box-shadow:0 0 10px var(--charge-glow)}
+.archive-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.archive-list .hist-empty{grid-column:1/-1}.archive-chip{border:1px solid var(--line);background:var(--card);border-radius:4px;padding:8px 4px;font:10px var(--mono);cursor:pointer;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.archive-chip:hover{border-color:var(--charge);box-shadow:0 0 10px var(--charge-glow)}
 .final-score{text-align:center;padding:40px 0 22px}.final-score h2{font:700 27px var(--display);margin:12px 0 6px}.final-score p{color:var(--muted);font-size:12px;margin:0}
 .secondary-button{margin-top:9px;background:transparent;color:var(--ink);border:1px solid var(--shell);box-shadow:none}
 .secondary-button:hover{border-color:var(--charge);box-shadow:0 0 14px var(--charge-glow)}
