@@ -68,7 +68,7 @@ test("endless runs are checked against their bank before they pay", async () => 
 test("items are bought with checked coins only", async () => {
   const poor = await verifyState(fresh(), { progress: { [TODAY]: { guesses: [30, 40, 60, 80, 60] } }, wallet: { owned: { "visitor-ufo": { price: 0 } } } }, deps);
   assert.deepEqual(poor.wallet.owned, {}, "items a browser claims to own don't count");
-  await assert.rejects(buyItem(poor, "lightning-blue", { today: TODAY }), /enough coins/);
+  await assert.rejects(buyItem(poor, "visitor-robot", { today: TODAY }), /enough coins/);
 
   const rich = fresh();
   rich.verified.daily = Object.fromEntries(["2026-11-01", "2026-11-02", "2026-11-03"].map(date => [date, { score: 0, charge: 100 }]));
@@ -86,7 +86,7 @@ test("only today's and yesterday's games and runs pay; older ones count in stats
   const guesses = [20, 40, 60, 80, 50];
   const result = await verifyState(fresh(), { progress: { [TODAY]: { guesses }, "2026-11-08": { guesses }, "2026-11-01": { guesses } } }, deps);
   assert.deepEqual(result.games.map(game => [game.date, Boolean(game.unpaid)]), [["2026-11-01", true], ["2026-11-08", false], [TODAY, false]]);
-  await assert.rejects(buyItem(result, "visitor-balloon", { today: TODAY }), /enough coins/, "200 coins from two paying days isn't 250");
+  await assert.rejects(buyItem(result, "visitor-whale", { today: TODAY }), /enough coins/, "200 coins from two paying days isn't 240");
 
   const keys = bankQuestions.slice(0, 4).map(question => questionKey(question.text));
   const old = { date: "2026-11-05", startsOn: "2026-11-03", hard: false, questions: keys, guesses: [50, 0, 0, 0] };
