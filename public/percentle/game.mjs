@@ -364,8 +364,8 @@ export function endlessClock(round) {
 // game's colors, and the color of the supercharge lightning. Coins come from playing:
 //   - a daily puzzle pays its final charge in coins (finish on 60% and get 60; running out pays 0),
 //     with hard games counted at their regular-mode equivalent (statsCharge);
-//   - an endless run pays a little more each round it survives (10 rounds pay 40, 20 pay 100, 30
-//     pay 180: endlessRunTotal), and endless runs pay up to ENDLESS_COINS_PER_DAY a day, or the
+//   - an endless run pays more the more rounds it survives (10 rounds pay 80, 20 pay 140, 30
+//     pay 220: endlessRunTotal), and endless runs pay up to ENDLESS_COINS_PER_DAY a day, or the
 //     day's best run if that's more (endlessCoins).
 // What's been earned and bought lives in the save (state.wallet), so it syncs with the account:
 //   wallet.endless  { runId: { date, coins, rounds } }  coins each endless run paid, and its rounds
@@ -422,18 +422,18 @@ export function dailyCoins(game) {
   return Math.max(0, Math.round(statsCharge(game.charge ?? chargeLeft(game.score), game.hard)));
 }
 
-// What an endless run pays in all for surviving `rounds`: each round pays at least as much as the one
-// before, so going far pays best and a run lost early pays little. The first 10 rounds pay
-// 1, 1, 2, 3, 4, 5, 6, 6, 6, 6 (40 in all), rounds 11 to 20 pay 6 each (100 in all), and after
-// that 3 a round plus a tenth of the rounds squared (30 rounds pay 180).
-const ENDLESS_FIRST_ROUNDS = [1, 1, 2, 3, 4, 5, 6, 6, 6, 6];
+// What an endless run pays in all for surviving `rounds`: going far pays best and a run lost early
+// pays little. The first 10 rounds pay 2, 2, 4, 6, 8, 10, 12, 12, 12, 12 (80 in all), rounds 11 to
+// 20 pay 6 each (140 in all), and after that 40 plus 3 a round plus a tenth of the rounds squared
+// (30 rounds pay 220).
+const ENDLESS_FIRST_ROUNDS = [2, 2, 4, 6, 8, 10, 12, 12, 12, 12];
 export function endlessRunTotal(rounds) {
   if (rounds <= 10) return ENDLESS_FIRST_ROUNDS.slice(0, Math.max(0, rounds)).reduce((sum, pay) => sum + pay, 0);
-  if (rounds <= 20) return 40 + 6 * (rounds - 10);
-  return Math.round(3 * rounds + (rounds * rounds) / 10);
+  if (rounds <= 20) return 80 + 6 * (rounds - 10);
+  return 40 + Math.round(3 * rounds + (rounds * rounds) / 10);
 }
 // Endless runs on one day pay, in all, ENDLESS_COINS_PER_DAY or the day's best run, whichever is
-// more: a 50-round run pays its full 400, but nothing more is paid that day after it.
+// more: a 50-round run pays its full 440, but nothing more is paid that day after it.
 //   today: what endless runs have already had on the day (endlessDay).
 export function endlessCoins(rounds, today = { paid: 0, best: 0 }) {
   const total = endlessRunTotal(rounds);
