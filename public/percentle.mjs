@@ -2049,7 +2049,7 @@ function renderEndlessResults() {
   const bests = endlessHard ? state.endless.hardBest : state.endless.best;
   const previousBest = bests[period] ?? 0;
   if (!progress.recorded) {
-    // The run's coins: more the farther it got, up to the day's endless limit (150, or the day's
+    // The run's coins: more the farther it got, up to the day's endless limit (300, or the day's
     // best run if that's more: game.mjs endlessCoins).
     const date = easternDate();
     const coins = endlessCoins(rounds, endlessDay(state.wallet, date));

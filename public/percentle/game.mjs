@@ -373,7 +373,7 @@ export function endlessClock(round) {
 //                                                saves have just the date)
 //   wallet.equipped { category: { id, at } }     what's in use, and when it was picked; visitors
 //                   { itemId: { id, at, off } }  are on or off one by one (all on once bought)
-export const ENDLESS_COINS_PER_DAY = 150;
+export const ENDLESS_COINS_PER_DAY = 300;
 
 export const MARKET_CATEGORIES = [
   { id: "visitors", name: "Visitors", blurb: "Things that fly over the city." },

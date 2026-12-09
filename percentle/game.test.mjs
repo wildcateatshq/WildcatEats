@@ -114,7 +114,7 @@ test("coins: a daily game pays its charge, an endless run pays more the farther 
   assert.equal(endlessCoins(3), 4, "a run lost early pays little");
   assert.equal(endlessCoins(10), 40);
   const day = (paid, best) => ({ paid, best });
-  assert.equal(endlessCoins(9, day(120, 34)), ENDLESS_COINS_PER_DAY - 120, "no more than the day's endless limit");
+  assert.equal(endlessCoins(9, day(ENDLESS_COINS_PER_DAY - 20, 34)), 20, "no more than the day's endless limit");
   assert.equal(endlessCoins(5, day(ENDLESS_COINS_PER_DAY, 40)), 0);
   assert.equal(endlessCoins(50), 400, "a long run pays in full");
   assert.equal(endlessCoins(10, day(400, 400)), 0, "nothing more after it that day");

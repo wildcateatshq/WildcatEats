@@ -147,7 +147,7 @@ async function verifyState(saved, merged, { puzzles, endless, owner = false, tod
     if (verified.endless[id]) continue;
     const scored = await scoreRun(game, run, { endless, today });
     if (!scored) continue;
-    // The day's limit: 150, or the day's best run if that pays more.
+    // The day's limit: 300, or the day's best run if that pays more.
     const coins = run.date >= payingFrom(today) ? game.endlessCoins(scored.rounds, game.endlessDay({ endless: verified.endless }, run.date)) : 0;
     verified.endless[id] = { date: run.date, coins, rounds: scored.rounds };
     const stats = verified.endlessStats;
